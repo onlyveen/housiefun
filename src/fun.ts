@@ -9,7 +9,8 @@ export const PRIZE: Record<Key, { name: string; short: string; how: string }> = 
   cor: { name: "Four corners", short: "Corners", how: "First and last of rows 1 and 3" },
   full: { name: "Full house", short: "Full", how: "All 15 numbers" },
 };
-export const rupees = (n: number) => `₹${Number.isInteger(n) ? n : n.toFixed(2)}`;
+export const coins = (n: number) => `${n} coin${n === 1 ? "" : "s"}`;
+export const cost = (s: { price1: number; price2: number }, n: number) => Math.floor(n / 2) * s.price2 + (n % 2) * s.price1;
 
 const NICK: Record<number, string> = {
   1: "Number one, top of the house", 2: "One little duck", 3: "Cup of tea", 4: "Knock at the door", 5: "Man alive", 7: "Lucky seven",

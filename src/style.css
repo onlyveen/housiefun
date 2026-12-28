@@ -55,10 +55,8 @@ label { font-weight: 700; }
 #code { text-transform: uppercase; letter-spacing: .18em; }
 
 .room { max-width: 640px; margin: auto; padding: env(safe-area-inset-top) 12px 0; }
-.room > header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
-.room > header .link:last-child { justify-self: end; }
-.room > header .link:first-child { justify-self: start; }
-.code { font-size: 22px; font-weight: 800; letter-spacing: .14em; margin-right: -.14em; }
+.room > header { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 4px 10px; padding: 6px 0; }
+.code { font-size: 22px; font-weight: 800; letter-spacing: .14em; }
 .offline { background: var(--ink); color: #fff; text-align: center; border-radius: 10px; padding: 6px; font-weight: 600; margin-bottom: 8px; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; background: #1d1b4c; border-radius: 16px; padding: 5px; margin-bottom: 12px; }
 .tabs button { color: #fff; font-weight: 700; font-size: 18px; border-radius: 12px; min-height: 44px; padding-top: 3px; }
@@ -148,15 +146,30 @@ dialog { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 640
 dialog::backdrop { background: #1d1b4c99; }
 .sheet { background: var(--cream); color: var(--ink); border-radius: 24px 24px 0 0; padding: 22px 18px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 12px; justify-items: center; text-align: center; }
 
-.results ol li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 2px dashed #e5d7b8; font-size: 19px; }
-.results li > b { font-size: 24px; color: var(--leaf); }
+.results li, .wallet li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 2px dashed #e5d7b8; font-size: 19px; }
+.results h2:nth-of-type(2) { margin-top: 8px; }
+.plus { color: var(--leaf); }
 
 .banner { position: fixed; z-index: 30; left: 50%; bottom: calc(166px + env(safe-area-inset-bottom)); translate: -50% 0; width: min(92vw, 460px); padding: 14px 18px 11px; border-radius: 20px; text-align: center; background: var(--ink); color: #fff; box-shadow: 0 8px 0 #1d1b4c33; animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); }
 .banner b { display: block; font-size: 20px; line-height: 1.2; }
-.banner.win { background: var(--leaf); } .banner.win b { font-size: 27px; } .banner.win span { font-size: 21px; font-weight: 700; }
+.banner.win, .banner.close { background: var(--leaf); } .banner.win b, .banner.close b { font-size: 27px; } .banner.win span, .banner.close span { font-size: 21px; font-weight: 700; }
 .banner.bogey { background: #a80f3f; } .banner.bogey b { font-size: 27px; }
 @keyframes pop { from { transform: scale(.6) translateY(40px); opacity: 0; } }
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 29; overflow: hidden; }
 .confetti i { position: absolute; top: -20px; height: 14px; border-radius: 2px; animation: fall linear both; }
 @keyframes fall { to { transform: translateY(105dvh) rotate(720deg); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } .confetti { display: none; } }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.coin { white-space: nowrap; position: relative; }
+.coin::before { content: ""; display: inline-block; width: .82em; height: .82em; margin: 0 .28em 0 .2em; vertical-align: -.06em; border-radius: 50%; background: radial-gradient(circle, #ffd45c 42%, #d98e00 46% 56%, #ffc02e 60%); box-shadow: 0 0 0 1px #b87400; }
+.purse { background: var(--ink); color: #fff; padding: 5px 13px 3px; min-width: 64px; }
+.players li { flex-wrap: wrap; gap: 0 10px; padding: 6px 0; }
+.chip.top { padding: 6px 10px 4px; }
+.more { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.more .link { padding: 6px 0; }
+.buy { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.buy b { font-size: 19px; }
+.wallet ul { width: 100%; max-height: 42dvh; overflow-y: auto; text-align: left; }
+.wallet p small { max-width: 32ch; }
+.balance { font-size: 44px; line-height: 1.1; }

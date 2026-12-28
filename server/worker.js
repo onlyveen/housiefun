@@ -3,6 +3,8 @@ import { DurableObject } from "cloudflare:workers";
 const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ";
 const KEYS = ["j5", "top", "mid", "bot", "cor", "full"];
 const LIFE = 48 * 3600e3;
+const START_COINS = 50;
+const AUTO = [0, 3, 5, 8];
 const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const shuffle = (a) => {
   for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
@@ -61,7 +63,7 @@ function deal(r, q, n) {
 }
 
 function dealAll(r, n) {
-  const want = Object.values(r.players).map((q) => [q, n ?? q.tickets.length]).sort((a, b) => b[1] - a[1]);
+  const want = Object.values(r.players).map((q) => [q, afford(r, q, n ?? q.tickets.length)]).sort((a, b) => b[1] - a[1]);
   r.strips = [];
   for (const [q] of want) { q.tickets = []; q.marks = {}; q.out = []; }
   for (const [q, k] of want) deal(r, q, k);
@@ -76,10 +78,16 @@ function needed(key, rows) {
   return line.flat();
 }
 
-const potOf = (r) => Object.values(r.players).reduce((s, p) => {
-  const n = p.tickets.length;
-  return s + Math.floor(n / 2) * r.price2 + (n % 2) * r.price1;
-}, 0);
+const cost = (r, n) => Math.floor(n / 2) * r.price2 + (n % 2) * r.price1;
+// The pot follows ticket sales in the lobby and is fixed once coins are taken at the start.
+const potOf = (r) => r.phase === "lobby"
+  ? r.carry + Object.values(r.players).reduce((s, p) => s + cost(r, p.tickets.length), 0)
+  : r.pot;
+const balance = (r, p) => p.coins - (r.phase === "lobby" ? cost(r, p.tickets.length) : 0);
+const afford = (r, p, n) => { while (n > 0 && cost(r, n) > p.coins) n--; return n; };
+const paidOut = (r) => KEYS.reduce((s, k) => s + r.prizes[k].won.reduce((a, w) => a + (w.amt ?? 0), 0), 0);
+const isNew = (p) => !p.hist.some((h) => h.what.startsWith("buy"));
+const note = (r, p, what, n) => { p.hist.push({ r: r.round, what, n }); if (p.hist.length > 40) p.hist.shift(); };
 
 function amounts(r) {
   const pot = potOf(r), out = {};
@@ -103,7 +111,13 @@ export class Room extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     ctx.blockConcurrencyWhile(async () => {
       this.r = (await ctx.storage.get("r")) ?? null;
-      if (this.r?.phase === "lobby" && !this.r.strips) dealAll(this.r);
+      const r = this.r;
+      if (r && r.carry === undefined) { // room from before the coin wallet
+        for (const p of Object.values(r.players)) { p.coins = START_COINS; p.hist = []; }
+        r.carry = 0;
+        r.pot = Object.values(r.players).reduce((s, p) => s + cost(r, p.tickets.length), 0);
+      }
+      if (r?.phase === "lobby" && !r.strips) dealAll(r);
     });
   }
 
@@ -111,7 +125,7 @@ export class Room extends DurableObject {
     if (this.r) return false;
     this.r = {
       code, host: null, phase: "lobby", round: 1, called: [], bag: [], auto: 0, nextAt: 0,
-      price1: 3, price2: 5, strict: false, prizes: freshPrizes(), players: {}, strips: [], seen: Date.now(),
+      price1: 3, price2: 5, strict: false, prizes: freshPrizes(), players: {}, strips: [], carry: 0, pot: 0, seen: Date.now(),
     };
     await this.save();
     return true;
@@ -155,13 +169,13 @@ export class Room extends DurableObject {
     const online = new Set(live.map((w) => w.deserializeAttachment()));
     const base = {
       code: r.code, host: r.host, phase: r.phase, round: r.round, called: r.called, auto: r.auto,
-      price1: r.price1, price2: r.price2, strict: r.strict, pot,
+      price1: r.price1, price2: r.price2, strict: r.strict, pot, carry: r.carry, left: pot - paidOut(r),
       prizes: KEYS.map((k) => ({ k, on: r.prizes[k].on, fixed: r.prizes[k].amt !== null, amt: out[k], won: r.prizes[k].won })),
-      players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, av: p.av, n: p.tickets.length, online: online.has(id) })),
+      players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, av: p.av, n: p.tickets.length, coins: balance(r, p), fresh: isNew(p), online: online.has(id) })),
     };
     for (const ws of live) {
       const p = r.players[ws.deserializeAttachment()];
-      if (p) this.send(ws, { t: "state", s: { ...base, tickets: p.tickets, marks: p.marks, out: p.out } });
+      if (p) this.send(ws, { t: "state", s: { ...base, tickets: p.tickets, marks: p.marks, out: p.out, hist: p.hist } });
     }
   }
 
@@ -187,7 +201,7 @@ export class Room extends DurableObject {
       if (!id) {
         if (Object.keys(r.players).length >= 60) return this.send(ws, { t: "full" });
         id = uid();
-        r.players[id] = { token: crypto.randomUUID(), tickets: [], marks: {}, out: [] };
+        r.players[id] = { token: crypto.randomUUID(), tickets: [], marks: {}, out: [], coins: START_COINS, hist: [] };
         r.host ??= id;
       }
       const p = r.players[id];
@@ -212,23 +226,52 @@ export class Room extends DurableObject {
       return this.ctx.storage.put("r", r);
     }
 
+    if (m.t === "buy") {
+      if (r.phase !== "lobby") return;
+      const n = int(m.n, 0, 6), can = afford(r, p, n);
+      if (can < n) tell("Not enough coins. Ask the master for more");
+      deal(r, p, can);
+      await this.save();
+      return this.sync();
+    }
+
     if (m.t === "claim") {
-      const tk = p.tickets.find((t) => t.id === m.id), pr = KEYS.includes(m.k) && r.prizes[m.k];
-      if (!tk || !pr || !pr.on || r.phase === "lobby") return;
-      if (p.out.includes(tk.id)) return tell("That ticket is out of the game");
-      if (pr.won.some((w) => w.tid === tk.id)) return;
-      if (pr.won.length && pr.won[0].at !== r.called.length) return tell("Too late, that one is already won");
-      if (Array.isArray(m.marks)) p.marks[tk.id] = tk.rows.flat().filter((n) => n && m.marks.includes(n));
-      const nums = needed(m.k, tk.rows), want = m.k === "j5" ? 5 : nums.length;
-      const hit = nums.filter((n) => r.called.includes(n));
-      if (hit.length < want) {
-        if (r.strict) p.out.push(tk.id);
+      const pr = KEYS.includes(m.k) && r.prizes[m.k];
+      if (!pr || !pr.on || r.phase === "lobby" || !p.tickets.length) return;
+      const live = p.tickets.filter((t) => !p.out.includes(t.id));
+      if (!live.length) return tell("Your tickets are out of the game");
+      for (const t of live) {
+        const sent = Array.isArray(m.marks) ? t.id === m.id && m.marks : m.marks?.[t.id];
+        if (Array.isArray(sent)) p.marks[t.id] = t.rows.flat().filter((n) => n && sent.includes(n));
+      }
+      const checked = live.map((t) => {
+        const nums = needed(m.k, t.rows), want = m.k === "j5" ? 5 : nums.length;
+        const hit = nums.filter((n) => r.called.includes(n));
+        return { t, short: want - hit.length, marked: hit.filter((n) => p.marks[t.id]?.includes(n)).length >= want };
+      }).sort((a, b) => a.short - b.short || b.marked - a.marked);
+      const best = checked.find((c) => c.short <= 0 && c.marked) ?? checked[0];
+      const first = pr.won[0];
+      if (first) {
+        if (first.pid === id) return;
+        const by = (Date.now() - (first.ms ?? 0)) / 1000;
+        if (best.short <= 0 && best.marked && by < 10 && !pr.close) {
+          pr.close = true;
+          this.all({ t: "ev", k: "close", name: first.name, prize: m.k, other: p.name, by });
+          return this.ctx.storage.put("r", r);
+        }
+        return tell("Too late, " + first.name + " was faster");
+      }
+      if (best.short > 0) {
+        if (r.strict) p.out.push(best.t.id);
         this.all({ t: "ev", k: "bogey", name: p.name, prize: m.k, out: r.strict });
-      } else if (hit.filter((n) => p.marks[tk.id]?.includes(n)).length < want) {
+      } else if (!best.marked) {
         return tell("Nearly! Mark all the numbers first, then claim");
       } else {
-        pr.won.push({ pid: id, name: p.name, tid: tk.id, at: r.called.length });
-        this.all({ t: "ev", k: "win", pid: id, name: p.name, prize: m.k, tie: pr.won.length, amt: amounts(r).out[m.k] / pr.won.length });
+        const amt = amounts(r).out[m.k];
+        pr.won.push({ pid: id, name: p.name, tid: best.t.id, at: r.called.length, amt, ms: Date.now() });
+        p.coins += amt;
+        note(r, p, m.k, amt);
+        this.all({ t: "ev", k: "win", pid: id, name: p.name, prize: m.k, tie: 1, amt });
         if (m.k === "full" || KEYS.every((k) => !r.prizes[k].on || r.prizes[k].won.length)) { r.phase = "over"; r.auto = 0; }
         if (r.auto) r.nextAt = Date.now() + (r.auto + 4) * 1000;
       }
@@ -239,9 +282,35 @@ export class Room extends DurableObject {
     if (id !== r.host) return;
     const lobby = r.phase === "lobby";
     switch (m.t) {
-      case "count": if (lobby && r.players[m.pid]) deal(r, r.players[m.pid], int(m.n, 0, 6)); break;
+      case "count": if (lobby && r.players[m.pid]) {
+        const q = r.players[m.pid], n = int(m.n, 0, 6), can = afford(r, q, n);
+        if (can < n) tell(q.name + " needs more coins. Tap +10 to top up");
+        deal(r, q, can);
+      }
+        break;
       case "everyone": if (lobby) dealAll(r, int(m.n, 0, 6)); break;
-      case "price": if (lobby) { r.price1 = int(m.p1, 0, 9999); r.price2 = int(m.p2, 0, 9999); } break;
+      case "price": if (lobby) { r.price1 = int(m.p1, 0, 9999); r.price2 = int(m.p2, 0, 9999);
+          for (const q of Object.values(r.players)) deal(r, q, afford(r, q, q.tickets.length));
+        }
+        break;
+      case "top": {
+        const q = r.players[m.pid];
+        if (!q || q.coins > 99999) return;
+        q.coins += 10;
+        note(r, q, "top", 10);
+        break;
+      }
+      case "move": { // hand a lost phone's wallet and tickets to the same person's new phone
+        const from = r.players[m.from], to = r.players[m.to];
+        if (!from || !to || from === to || m.from === r.host) return;
+        if (this.ctx.getWebSockets().some((w) => w.deserializeAttachment() === m.from)) return tell(from.name + " is still here");
+        if (!isNew(to)) return tell(to.name + " is already playing with their own wallet");
+        if (lobby) deal(r, to, 0);
+        for (const k of ["coins", "hist", "tickets", "marks", "out"]) to[k] = from[k];
+        for (const k of KEYS) for (const w of r.prizes[k].won) if (w.pid === m.from) w.pid = m.to;
+        delete r.players[m.from];
+        break;
+      }
       case "prize":
         if (lobby && KEYS.includes(m.k)) {
           const q = r.prizes[m.k];
@@ -259,17 +328,25 @@ export class Room extends DurableObject {
         break;
       case "start":
         if (!lobby || !Object.values(r.players).some((q) => q.tickets.length) || !KEYS.some((k) => r.prizes[k].on)) return;
+        r.pot = potOf(r); r.carry = 0;
+        for (const q of Object.values(r.players)) {
+          const n = q.tickets.length;
+          if (!n) continue;
+          q.coins -= cost(r, n);
+          note(r, q, "buy" + n, -cost(r, n));
+        }
         r.phase = "play"; r.called = []; r.auto = 0;
         r.bag = shuffle(Array.from({ length: 90 }, (_, i) => i + 1));
         this.all({ t: "ev", k: "start" });
         break;
       case "call": if (r.nextCallOk > Date.now()) return; r.nextCallOk = Date.now() + 700; this.call(); break;
-      case "auto": if (r.phase === "play") { r.auto = [0, 5, 8, 12].includes(m.s) ? m.s : 0; r.nextAt = Date.now() + 1500; } break;
+      case "auto": if (r.phase === "play") { r.auto = AUTO.includes(m.s) ? m.s : 0; r.nextAt = Date.now() + 1500; } break;
       case "end": if (r.phase === "play") { r.phase = "over"; r.auto = 0; } break;
       case "again":
         if (r.phase !== "over") return;
+        r.carry = r.pot - paidOut(r);
         r.phase = "lobby"; r.round++; r.called = []; r.bag = []; r.prizes = freshPrizes(r.prizes);
-        dealAll(r);
+        dealAll(r, 0);
         break;
       default: return;
     }

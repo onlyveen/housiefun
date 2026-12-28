@@ -3,7 +3,7 @@
 Family housie (tambola) on phones, with rooms. Live at https://housiefun.vercel.app
 
 - **App**: React + TypeScript + Vite PWA in `src/`, hosted on Vercel.
-- **Game server**: `server/worker.js`, a Cloudflare Worker with one Durable Object per room. It makes the tickets, draws the numbers and checks every claim. Rooms are deleted after 48 idle hours.
+- **Game server**: `server/worker.js`, a Cloudflare Worker with one Durable Object per room. It makes the tickets, draws the numbers and checks every claim. It also keeps each room's coin wallets (50 play coins to start, never real money). Rooms are deleted after 48 idle hours.
 
 ## Run it
 

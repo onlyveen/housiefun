@@ -4,18 +4,20 @@ export const SERVER: string = import.meta.env.VITE_SERVER || "https://housiefun.
 
 export type Key = "j5" | "top" | "mid" | "bot" | "cor" | "full";
 export type Ticket = { id: string; rows: number[][] };
-export type Win = { pid: string; name: string; tid: string; at: number };
+export type Win = { pid: string; name: string; tid: string; at: number; amt?: number };
+export type Note = { r: number; what: string; n: number };
 export type Prize = { k: Key; on: boolean; fixed: boolean; amt: number; won: Win[] };
-export type Player = { id: string; name: string; av: number; n: number; online: boolean };
+export type Player = { id: string; name: string; av: number; n: number; coins: number; fresh: boolean; online: boolean };
 export type State = {
   code: string; host: string; phase: "lobby" | "play" | "over"; round: number; called: number[]; auto: number;
-  price1: number; price2: number; strict: boolean; pot: number; prizes: Prize[]; players: Player[];
-  tickets: Ticket[]; marks: Record<string, number[]>; out: string[];
+  price1: number; price2: number; strict: boolean; pot: number; carry: number; left: number; prizes: Prize[]; players: Player[];
+  tickets: Ticket[]; marks: Record<string, number[]>; out: string[]; hist: Note[];
 };
 export type Ev =
   | { k: "call"; n: number } | { k: "start" } | { k: "tell"; msg: string }
   | { k: "bogey"; name: string; prize: Key; out: boolean }
-  | { k: "win"; pid: string; name: string; prize: Key; tie: number; amt: number };
+  | { k: "win"; pid: string; name: string; prize: Key; tie: number; amt: number }
+  | { k: "close"; name: string; prize: Key; other: string; by: number };
 export type Link = "connecting" | "open" | "nope" | "kicked" | "full";
 
 export const load = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? "") ?? d; } catch { return d; } };

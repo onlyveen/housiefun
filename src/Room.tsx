@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PRIZE, nick, rupees, say, sfx, wakeAudio } from "./fun";
+import { PRIZE, coins, nick, say, sfx, wakeAudio } from "./fun";
 import { useRoom, load, save, type Ev } from "./net";
 import { Tickets } from "./Tickets";
 import { Play } from "./Play";
+import { Coin, Wallet } from "./Coin";
 
-type Banner = { id: number; kind: "win" | "bogey" | "tell"; title: string; text?: string };
+type Banner = { id: number; kind: "win" | "close" | "bogey" | "tell"; title: string; text?: string };
 
 export function Room({ code, name, av, leave }: { code: string; name: string; av: number; leave: (msg?: string) => void }) {
   const [tab, setTab] = useState<"tickets" | "play">("tickets");
   const [banner, setBanner] = useState<Banner | null>(null);
   const [voice, setVoice] = useState<boolean | null>(() => load("voice", null));
+  const [wallet, setWallet] = useState(false);
   const speak = useRef(false);
   const mine = useRef("");
 
@@ -21,8 +23,10 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
     else if (e.k === "win") {
       sfx.win();
       const who = e.pid === mine.current ? "You" : e.name;
-      setBanner({ id: Date.now(), kind: "win", title: `${who} won ${PRIZE[e.prize].name}!`, text: e.amt ? `${rupees(e.amt)}${e.tie > 1 ? " each, shared" : ""}` : undefined });
+      setBanner({ id: Date.now(), kind: "win", title: `${who} won ${PRIZE[e.prize].name}!`, text: e.amt ? coins(e.amt) : undefined });
       if (speak.current) say(`${e.name} wins ${PRIZE[e.prize].name}!`);
+    } else if (e.k === "close") {
+      setBanner({ id: Date.now(), kind: "close", title: `${e.name} won ${PRIZE[e.prize].name}!`, text: `${e.by < 0.05 ? "A hair" : `${e.by.toFixed(1)} seconds`} faster than ${e.other}` });
     } else if (e.k === "bogey") {
       sfx.oops();
       setBanner({ id: Date.now(), kind: "bogey", title: "Bogey!", text: `${e.name} called ${PRIZE[e.prize].name} too soon${e.out ? ". That ticket is out" : ""}` });
@@ -41,7 +45,7 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
   }, [link, code, leave]);
   useEffect(() => {
     if (!banner) return;
-    const t = setTimeout(() => setBanner(null), banner.kind === "win" ? 4200 : 3000);
+    const t = setTimeout(() => setBanner(null), banner.kind === "win" || banner.kind === "close" ? 4200 : 3000);
     return () => clearTimeout(t);
   }, [banner]);
   useEffect(() => {
@@ -55,14 +59,17 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
 
   if (!s || !me) return <main className="wait"><i className="token big spin">{code[0]}</i><p>Joining {code}…</p><button className="link" onClick={() => leave()}>Go back</button></main>;
 
+  const mineNow = s.players.find((p) => p.id === me)?.coins ?? 0;
   return (
     <div className="room">
+      {wallet && <Wallet coins={mineNow} hist={s.hist ?? []} close={() => setWallet(false)} />}
       <header>
         <button className="link" onClick={() => leave()}>Leave</button>
         <strong className="code">{code}</strong>
         <button className="link" aria-pressed={speak.current} onClick={() => { const v = !speak.current; setVoice(v); save("voice", v); if (v) say("Voice on"); else speechSynthesis?.cancel(); }}>
           {speak.current ? "Voice on" : "Voice off"}
         </button>
+        <button className="chip purse" aria-label={`Wallet, ${coins(mineNow)}`} onClick={() => setWallet(true)}><Coin n={mineNow} /></button>
       </header>
       {link !== "open" && <p className="offline" role="status">Reconnecting…</p>}
       {host && (

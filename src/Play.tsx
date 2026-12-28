@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AVATARS, PENS, PRIZE, nick, rupees, sfx, stroke } from "./fun";
-import { load, save, type Key, type State, type Ticket } from "./net";
+import { Coin, Stepper } from "./Coin";
+import { AVATARS, PENS, PRIZE, coins, cost, nick, sfx, stroke } from "./fun";
+import { load, save, type State, type Ticket } from "./net";
 
 type Send = (m: { t: string; [k: string]: unknown }) => void;
 type Marks = Record<string, Record<number, string>>;
@@ -29,10 +30,8 @@ function TicketCard({ t, i, name, marks, out, tap }: { t: Ticket; i: number; nam
 export function Play({ s, me, host, send, toTickets }: { s: State; me: string; host: boolean; send: Send; toTickets: () => void }) {
   const [pen, setPen] = useState(() => load("pen", "blue"));
   const [board, setBoard] = useState(false);
-  const [claim, setClaim] = useState<Key | null>(null);
   const [ending, setEnding] = useState(false);
   const [marks, setMarks] = useState<Marks>({});
-  const sheet = useRef<HTMLDialogElement>(null);
   const ids = s.tickets.map((t) => t.id).join();
 
   // Server marks seed a ticket the first time we see it; after that this phone is in charge.
@@ -41,7 +40,6 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
     setMarks((old) => Object.fromEntries(s.tickets.map((t) => [t.id, old[t.id] ?? Object.fromEntries((s.marks[t.id] ?? []).map((n) => [n, ink[t.id]?.[n] ?? "blue"]))])));
   }, [ids]);
   useEffect(() => { if (Object.keys(marks).length) save("ink", marks); }, [marks]);
-  useEffect(() => { if (claim) sheet.current?.showModal(); else sheet.current?.close(); }, [claim]);
 
   const tap = (id: string, n: number) => {
     const on = !marks[id]?.[n];
@@ -50,15 +48,23 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
     send({ t: "mark", id, n, on });
   };
 
-  const name = s.players.find((p) => p.id === me)?.name ?? "";
+  const mine = s.players.find((p) => p.id === me);
+  const name = mine?.name ?? "", n = mine?.n ?? 0, purse = mine?.coins ?? 0;
+  const next = cost(s, n + 1) - cost(s, n);
   const on = s.prizes.filter((p) => p.on);
 
   return (
     <main className={`play${host && s.phase === "play" ? " withcall" : ""}`}>
       {s.phase === "lobby" && (
         <section className="paper lobby">
-          <h2>{host ? "Ready when you are" : s.tickets.length ? "Your tickets are here" : "You're in!"}</h2>
-          <p>{host ? "Give out tickets and start the game from the Tickets tab." : s.tickets.length ? "Pick a pen. The game starts when the master starts it." : "Wait for the master to give you tickets."}</p>
+          <h2>{n ? "Your tickets are ready" : "Buy your tickets"}</h2>
+          <div className="buy">
+            <span><b>{n ? <>{n} ticket{n > 1 ? "s" : ""} for <Coin n={cost(s, n)} /></> : "How many do you want?"}</b>
+              <small>1 for {s.price1}, 2 for {s.price2}. You have {coins(purse)}{n ? " left" : ""}</small></span>
+            <Stepper n={n} who={name} less={n > 0} more={n < 6 && next <= purse} set={(k) => send({ t: "buy", n: k })} />
+          </div>
+          {n < 6 && next > purse && <p>{host ? "You're out of coins. Top up from the Tickets tab." : "Not enough coins for another. Ask the master for more."}</p>}
+          <p>{host ? "Start the game from the Tickets tab when everyone has bought." : "You can change this until the master starts the game."}</p>
           <div className="faces">{s.players.map((p) => <span key={p.id} className={p.online ? "" : "away"}><i aria-hidden>{AVATARS[p.av]}</i>{p.name}</span>)}</div>
           {host && <button className="btn" onClick={toTickets}>Go to Tickets</button>}
         </section>
@@ -88,7 +94,7 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
       <div className="tickets">
         {s.tickets.map((t, i) => <TicketCard key={t.id} t={t} i={i} name={name} marks={marks[t.id] ?? {}} out={s.out.includes(t.id)} tap={(n) => tap(t.id, n)} />)}
       </div>
-      {s.phase === "play" && !s.tickets.length && <p className="note">{host ? "You have no ticket this round, so you're only calling." : "This round has started. The master can give you tickets for the next one."}</p>}
+      {s.phase === "play" && !s.tickets.length && <p className="note">{host ? "You have no ticket this round, so you're only calling." : "This round has started. You can buy tickets for the next one."}</p>}
       {host && s.phase === "play" && (ending
         ? <p className="note">End this round now? <button className="link" onClick={() => { send({ t: "end" }); setEnding(false); }}>Yes, end it</button> <button className="link" onClick={() => setEnding(false)}>Keep playing</button></p>
         : <button className="link end" onClick={() => setEnding(true)}>End this round</button>)}
@@ -99,7 +105,7 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
             <div className="callrow">
               <button className="btn" disabled={s.called.length === 90} onClick={() => send({ t: "call" })}>Call number</button>
               <div role="radiogroup" aria-label="Call by itself" className="auto">
-                {[0, 5, 8, 12].map((n) => <button key={n} role="radio" aria-checked={s.auto === n} onClick={() => send({ t: "auto", s: n })}>{n ? `${n}s` : "Tap"}</button>)}
+                {[0, 3, 5, 8].map((n) => <button key={n} role="radio" aria-checked={s.auto === n} onClick={() => send({ t: "auto", s: n })}>{n ? `${n}s` : "Tap"}</button>)}
               </div>
             </div>
           )}
@@ -107,29 +113,14 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
             {on.map((p) => {
               const shut = p.won.length > 0 && p.won[0].at !== s.called.length;
               return (
-                <button key={p.k} aria-label={`Claim ${PRIZE[p.k].name}`} disabled={shut || !s.tickets.length} className={p.won.length ? "won" : ""} onClick={() => setClaim(p.k)}>
-                  <b>{PRIZE[p.k].short}</b><small>{p.won.length ? p.won.map((w) => w.name).join(", ") : s.pot ? rupees(p.amt) : "Claim"}</small>
+                <button key={p.k} aria-label={`Claim ${PRIZE[p.k].name}`} disabled={shut || !s.tickets.length} className={p.won.length ? "won" : ""} onClick={() => send({ t: "claim", k: p.k, marks: Object.fromEntries(Object.entries(marks).map(([id, m]) => [id, Object.keys(m).map(Number)])) })}>
+                  <b>{PRIZE[p.k].short}</b><small>{p.won.length ? p.won.map((w) => w.name).join(", ") : s.pot ? <Coin n={p.amt} /> : "Claim"}</small>
                 </button>
               );
             })}
           </div>
         </footer>
       )}
-
-      <dialog ref={sheet} onClose={() => setClaim(null)} onClick={(e) => { if (e.target === sheet.current) setClaim(null); }}>
-        {claim && (
-          <div className="sheet">
-            <h2>Claim {PRIZE[claim].name}?</h2>
-            <p>{PRIZE[claim].how}.{s.strict && " A wrong claim puts that ticket out."}</p>
-            {s.tickets.map((t, i) => (
-              <button key={t.id} className="btn wide" disabled={s.out.includes(t.id)} onClick={() => { send({ t: "claim", id: t.id, k: claim, marks: Object.keys(marks[t.id] ?? {}).map(Number) }); setClaim(null); }}>
-                {s.tickets.length > 1 ? `Claim on ticket ${i + 1}` : "Yes, claim it"}
-              </button>
-            ))}
-            <button className="link" onClick={() => setClaim(null)}>Not yet</button>
-          </div>
-        )}
-      </dialog>
     </main>
   );
 }
@@ -180,19 +171,16 @@ function Caller({ called, board, toggle }: { called: number[]; board: boolean; t
 }
 
 function Results({ s, me, host, again }: { s: State; me: string; host: boolean; again: () => void }) {
-  const sums = new Map<string, { name: string; amt: number; got: string[] }>();
-  for (const p of s.prizes) for (const w of p.won) {
-    const x = sums.get(w.pid) ?? { name: w.name, amt: 0, got: [] };
-    x.amt += p.amt / p.won.length;
-    if (!x.got.includes(PRIZE[p.k].name)) x.got.push(PRIZE[p.k].name);
-    sums.set(w.pid, x);
-  }
-  const list = [...sums].sort((a, b) => b[1].amt - a[1].amt);
+  const wins = s.prizes.flatMap((p) => p.won.map((w) => ({ k: p.k, w })));
+  const board = [...s.players].sort((a, b) => b.coins - a.coins);
   return (
     <section className="paper results">
       <h2>Round {s.round} is done</h2>
-      {list.length ? <ol>{list.map(([id, x]) => <li key={id}><span><b>{id === me ? "You" : x.name}</b><small>{x.got.join(", ")}</small></span>{s.pot > 0 && <b>{rupees(x.amt)}</b>}</li>)}</ol> : <p>Nobody claimed a prize this time.</p>}
-      {host ? <button className="btn wide" onClick={again}>Next round, fresh tickets</button> : <p>The master can start the next round.</p>}
+      {wins.length ? <ul>{wins.map(({ k, w }) => <li key={k + w.tid}><span><b>{PRIZE[k].name}</b><small>{w.pid === me ? "You" : w.name}</small></span><b className="plus"><Coin n={w.amt ?? 0} sign /></b></li>)}</ul> : <p>Nobody claimed a prize this time.</p>}
+      {s.left > 0 && <p>{coins(s.left)} nobody won will roll into the next round.</p>}
+      <h2>Leaderboard</h2>
+      <ol>{board.map((p, i) => <li key={p.id}><span><b>{i + 1}. {AVATARS[p.av]} {p.id === me ? "You" : p.name}</b></span><b><Coin n={p.coins} /></b></li>)}</ol>
+      {host ? <button className="btn wide" onClick={again}>Next round</button> : <p>The master can start the next round.</p>}
     </section>
   );
 }
