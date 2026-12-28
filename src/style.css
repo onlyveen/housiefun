@@ -18,7 +18,7 @@ ul, ol { list-style: none; padding: 0; }
 .btn.quiet { background: #fff; color: var(--ink); box-shadow: 0 4px 0 #d9cdb4; }
 .wide { width: 100%; }
 .link { text-decoration: underline; text-underline-offset: 3px; padding: 10px 6px; min-height: 44px; font-weight: 600; }
-.chip { background: #fff; border-radius: 99px; min-width: 44px; min-height: 44px; padding: 6px 14px 4px; font-weight: 700; }
+.chip { background: #fff; white-space: nowrap; border-radius: 99px; min-width: 44px; min-height: 44px; padding: 6px 14px 4px; font-weight: 700; }
 .note { padding: 6px 4px; font-weight: 600; }
 .away { opacity: .5; }
 
@@ -26,8 +26,11 @@ ul, ol { list-style: none; padding: 0; }
 .token { --s: 46px; display: inline-grid; place-items: center; width: var(--s); height: var(--s); border-radius: 50%; font-style: normal; font-weight: 800; font-size: calc(var(--s) * .52); line-height: 1; padding-top: calc(var(--s) * .06); flex: none;
   color: var(--rasp); background: radial-gradient(circle, transparent 58%, #c98a4b 59% 62%, transparent 63%), radial-gradient(circle at 35% 25%, #ffe9c4, #f0c68b); box-shadow: 0 calc(var(--s) * .08) 0 #a9692f; }
 .token.alt { color: var(--ink); }
-.token.small { --s: 36px; color: var(--ink); }
+.token.small { --s: 30px; color: var(--ink); }
 .token.big { --s: 92px; animation: drop .45s cubic-bezier(.3, 1.6, .5, 1); }
+.token.now { --s: 64px; display: grid; }
+.token.fly { --s: min(52vw, 220px); position: fixed; z-index: 20; left: calc(50% - var(--s) / 2); top: calc(40dvh - var(--s) / 2); pointer-events: none; filter: drop-shadow(0 14px 14px #1d1b4c55); }
+.token.fly[hidden] { display: none; }
 .token.idle { color: #a9692f; }
 .token.spin { animation: spin 1.4s linear infinite; }
 @keyframes drop { from { transform: translateY(-70px) rotate(-160deg) scale(.6); opacity: 0; } }
@@ -91,17 +94,17 @@ input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--rasp); fle
 .dock { position: fixed; inset: auto 0 0; padding: 14px 12px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--cloth) 34%); }
 .dock .btn { max-width: 616px; margin: auto; display: block; }
 
-.play { display: grid; gap: 12px; padding-bottom: 110px; }
+.play { display: flex; flex-direction: column; gap: 12px; padding-bottom: 110px; }
 .play.withcall { padding-bottom: 176px; }
 .play > * { min-width: 0; }
 .lobby, .results { display: grid; gap: 12px; }
 .lobby .btn { justify-self: start; }
 .faces { display: flex; flex-wrap: wrap; gap: 6px 16px; font-weight: 600; }
 .faces i { font-style: normal; font-size: 23px; margin-right: 5px; }
-.caller { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 14px; padding: 4px 0; }
-.nick { font-weight: 700; font-size: 18px; line-height: 1.15; min-height: 42px; display: flex; align-items: center; }
-.recent { display: flex; gap: 5px; margin-top: 4px; min-height: 38px; overflow: hidden; flex-wrap: wrap; height: 40px; }
-.board { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; background: var(--ink); padding: 10px; border-radius: 16px; }
+.caller { position: sticky; top: max(6px, env(safe-area-inset-top)); z-index: 6; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; background: var(--cream); border-radius: 18px; padding: 8px 10px 10px; box-shadow: 0 4px 0 #1d1b4c33; }
+.nick { font-weight: 700; line-height: 1.1; }
+.recent { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; height: 33px; overflow: hidden; }
+.board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; background: var(--ink); padding: 10px; border-radius: 16px; }
 .board span { color: #a9a6d6; text-align: center; border-radius: 8px; padding: 4px 0 1px; font-weight: 600; font-size: 16px; }
 .board .hit { background: var(--cloth); color: var(--ink); font-weight: 800; }
 
@@ -125,7 +128,7 @@ input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--rasp); fle
 @keyframes draw { from { stroke-dashoffset: 1; } }
 .ticket.out .grid { opacity: .45; }
 .stamp { position: absolute; inset: 0; display: grid; place-content: center; font-size: 46px; font-weight: 800; color: #a80f3f; transform: rotate(-9deg); }
-.end { justify-self: center; }
+.end { align-self: center; }
 
 .bar { position: fixed; inset: auto 0 0; background: var(--ink); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); z-index: 5; }
 .callrow { max-width: 640px; margin: 0 auto 12px; padding: 0 12px; display: flex; gap: 10px; align-items: center; }

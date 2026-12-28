@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AVATARS, PENS, PRIZE, nick, rupees, sfx, stroke } from "./fun";
 import { load, save, type Key, type State, type Ticket } from "./net";
 
@@ -50,7 +50,6 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
     send({ t: "mark", id, n, on });
   };
 
-  const last = s.called.at(-1);
   const name = s.players.find((p) => p.id === me)?.name ?? "";
   const on = s.prizes.filter((p) => p.on);
 
@@ -68,15 +67,10 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
       {s.phase === "over" && <Results s={s} me={me} host={host} again={() => { send({ t: "again" }); toTickets(); }} />}
 
       {s.phase !== "lobby" && (
-        <section className="caller">
-          {last ? <i key={last} className="token big">{last}</i> : <i className="token big idle">?</i>}
-          <div>
-            <p className="nick">{last ? nick(last) : "First number coming up"}</p>
-            <div className="recent" aria-label="Last numbers">{s.called.slice(-6, -1).reverse().map((n) => <i key={n} className="token small">{n}</i>)}</div>
-          </div>
-          <button className="chip" aria-expanded={board} onClick={() => setBoard(!board)}>{board ? "Hide" : "All"} {s.called.length}/90</button>
-          {board && <div className="board">{Array.from({ length: 90 }, (_, i) => <span key={i} className={s.called.includes(i + 1) ? "hit" : ""}>{i + 1}</span>)}</div>}
-        </section>
+        <Caller called={s.called} board={board} toggle={() => setBoard(!board)} />
+      )}
+      {s.phase !== "lobby" && board && (
+        <div className="board">{Array.from({ length: 90 }, (_, i) => <span key={i} className={s.called.includes(i + 1) ? "hit" : ""}>{i + 1}</span>)}</div>
       )}
 
       {s.tickets.length > 0 && (
@@ -137,6 +131,51 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
         )}
       </dialog>
     </main>
+  );
+}
+
+const LAND = 1500;
+
+// Each new number drops in big, holds, then flies up into the bar that stays on screen.
+function Caller({ called, board, toggle }: { called: number[]; board: boolean; toggle: () => void }) {
+  const [landed, setLanded] = useState(called.length);
+  const seen = useRef(called.length);
+  const slot = useRef<HTMLDivElement>(null);
+  const ball = useRef<HTMLElement>(null);
+  const flying = called.length > landed ? called[called.length - 1] : 0;
+
+  useLayoutEffect(() => {
+    const more = called.length > seen.current;
+    seen.current = called.length;
+    if (!more) { setLanded(called.length); return; }
+    setLanded(called.length - 1);
+    const el = ball.current, to = slot.current?.getBoundingClientRect();
+    if (el && to && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const x = to.left + to.width / 2 - innerWidth / 2, y = to.top + to.height / 2 - innerHeight * 0.4;
+      el.animate([
+        { transform: `translateY(${-innerHeight * 0.4 - 120}px) rotate(-200deg)`, easing: "cubic-bezier(.2,1.35,.4,1)" },
+        { transform: "none", offset: 0.35 },
+        { transform: "none", offset: 0.74, easing: "cubic-bezier(.5,0,.3,1)" },
+        { transform: `translate(${x}px, ${y}px) scale(${to.width / el.offsetWidth})` },
+      ], { duration: LAND, fill: "forwards" });
+    }
+    const t = setTimeout(() => setLanded(called.length), LAND);
+    return () => clearTimeout(t);
+  }, [called.length]);
+
+  const last = called[landed - 1];
+  return (
+    <>
+      <section className="caller">
+        <div ref={slot}>{last ? <i key={last} className="token now">{last}</i> : <i className="token now idle">?</i>}</div>
+        <div>
+          <p className="nick">{last ? nick(last) : "First number coming up"}</p>
+          {landed > 1 && <div className="recent" aria-label="Last numbers">{called.slice(Math.max(0, landed - 5), landed - 1).reverse().map((n) => <i key={n} className="token small">{n}</i>)}</div>}
+        </div>
+        <button className="chip" aria-expanded={board} onClick={toggle}>{board ? "Hide" : "All"} {called.length}/90</button>
+      </section>
+      {called.length > 0 && <i key={called.length} ref={ball} className="token fly" hidden={!flying} aria-hidden>{called[called.length - 1]}</i>}
+    </>
   );
 }
 
