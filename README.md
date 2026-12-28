@@ -1,0 +1,21 @@
+# Housie Fun
+
+Family housie (tambola) on phones, with rooms. Live at https://housiefun.vercel.app
+
+- **App**: React + TypeScript + Vite PWA in `src/`, hosted on Vercel.
+- **Game server**: `server/worker.js`, a Cloudflare Worker with one Durable Object per room. It makes the tickets, draws the numbers and checks every claim. Rooms are deleted after 48 idle hours.
+
+## Run it
+
+```sh
+npm install
+npm run dev:server                              # game server on :8787
+VITE_SERVER=http://localhost:8787 npm run dev   # app
+```
+
+Without `VITE_SERVER` the app uses `https://housiefun.veen.workers.dev`.
+
+## Ship it
+
+- App: push to `main`.
+- Server: `npm run deploy:server`.

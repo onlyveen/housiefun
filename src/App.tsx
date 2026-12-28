@@ -1,0 +1,80 @@
+import { useEffect, useState } from "react";
+import { AVATARS, wakeAudio } from "./fun";
+import { createRoom, load, save } from "./net";
+import { Room } from "./Room";
+
+type Prompt = Event & { prompt: () => void };
+const codeFromUrl = () => (new URLSearchParams(location.search).get("r") ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+
+export function App() {
+  const [name, setName] = useState(() => load("name", ""));
+  const [av, setAv] = useState(() => load("av", Math.floor(Math.random() * AVATARS.length)));
+  const [code, setCode] = useState(codeFromUrl);
+  const invited = codeFromUrl().length === 4;
+  // Rejoin straight away after a refresh, but only in a tab that was already in this room.
+  const [room, setRoom] = useState(() => { try { return sessionStorage.getItem("in") === codeFromUrl() ? codeFromUrl() : ""; } catch { return ""; } });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [install, setInstall] = useState<Prompt | null>(null);
+
+  useEffect(() => {
+    const on = (e: Event) => { e.preventDefault(); setInstall(e as Prompt); };
+    addEventListener("beforeinstallprompt", on);
+    return () => removeEventListener("beforeinstallprompt", on);
+  }, []);
+
+  const enter = (c: string) => {
+    save("name", name.trim()); save("av", av);
+    try { sessionStorage.setItem("in", c); } catch { /* private mode */ }
+    history.replaceState(null, "", `/?r=${c}`);
+    setErr(""); setRoom(c);
+  };
+  const leave = (msg = "") => {
+    try { sessionStorage.removeItem("in"); } catch { /* private mode */ }
+    history.replaceState(null, "", "/");
+    setRoom(""); setCode(""); setErr(msg);
+  };
+  const named = () => { if (name.trim()) return true; setErr("Type your name first"); document.getElementById("name")?.focus(); return false; };
+  const start = async () => {
+    wakeAudio();
+    if (!named()) return;
+    setBusy(true);
+    try { enter(await createRoom()); } catch { setErr("Could not start a room. Check your internet and try again"); }
+    setBusy(false);
+  };
+  const join = (e: React.FormEvent) => {
+    e.preventDefault(); wakeAudio();
+    if (!named()) return;
+    if (code.length !== 4) return setErr("The room code has 4 letters");
+    enter(code);
+  };
+
+  if (room) return <Room code={room} name={name.trim() || "Player"} av={av} leave={leave} />;
+
+  return (
+    <main className="home">
+      <h1 className="logo" aria-label="Housie Fun">
+        <span aria-hidden>{[..."HOUSIE"].map((c, i) => <i key={i} className="token">{c}</i>)}</span>
+        <span aria-hidden>{[..."FUN"].map((c, i) => <i key={i} className="token alt">{c}</i>)}</span>
+      </h1>
+      <section className="paper">
+        <label htmlFor="name">Your name</label>
+        <input id="name" value={name} maxLength={16} autoComplete="given-name" onChange={(e) => setName(e.target.value)} />
+        <div className="avatars" role="radiogroup" aria-label="Pick your picture">
+          {AVATARS.map((a, i) => <button key={a} type="button" role="radio" aria-checked={av === i} aria-label={`Picture ${i + 1}`} onClick={() => setAv(i)}>{a}</button>)}
+        </div>
+        {err && <p className="err" role="alert">{err}</p>}
+        <form onSubmit={join} className="join">
+          <label htmlFor="code">Room code</label>
+          <div>
+            <input id="code" value={code} autoCapitalize="characters" autoComplete="off" spellCheck={false}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))} />
+            <button className={invited ? "btn" : "btn quiet"}>Join room</button>
+          </div>
+        </form>
+        <button className={invited ? "btn quiet wide" : "btn wide"} onClick={start} disabled={busy}>{busy ? "Setting the table…" : "Start a new room"}</button>
+      </section>
+      {install && <button className="link" onClick={() => { install.prompt(); setInstall(null); }}>Add Housie Fun to your home screen</button>}
+    </main>
+  );
+}
