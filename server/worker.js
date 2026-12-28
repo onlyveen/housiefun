@@ -11,21 +11,60 @@ const shuffle = (a) => {
 const uid = () => crypto.randomUUID().slice(0, 8);
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(v)) || 0));
 
-// 3 rows x 9 columns, 5 numbers a row, no empty column, columns sorted downwards.
-function makeTicket() {
+// A strip is 6 tickets that use every number from 1 to 90 exactly once, like a printed housie sheet.
+// Each ticket has 3 rows x 9 columns, 5 numbers a row, no empty column, columns sorted downwards.
+function makeStrip() {
   for (;;) {
-    const size = Array(9).fill(1);
-    for (let left = 6; left; ) { const c = rnd(9); if (size[c] < 3) { size[c]++; left--; } }
-    const rows = [[], [], []].map(() => Array(9).fill(0));
-    size.forEach((s, c) => shuffle([0, 1, 2]).slice(0, s).forEach((r) => (rows[r][c] = 1)));
-    if (rows.some((r) => r.filter(Boolean).length !== 5)) continue;
-    for (let c = 0; c < 9; c++) {
+    const size = Array.from({ length: 6 }, () => Array(9).fill(1));
+    const extra = shuffle([3, 4, 4, 4, 4, 4, 4, 4, 5].flatMap((n, c) => Array(n).fill(c)));
+    const fits = extra.every((c) => {
+      const open = size.filter((z) => z[c] < 3 && z.reduce((a, b) => a + b) < 15);
+      if (open.length) open[rnd(open.length)][c]++;
+      return open.length;
+    });
+    if (!fits) continue;
+    const pools = Array.from({ length: 9 }, (_, c) => {
       const lo = c ? c * 10 : 1, hi = c === 8 ? 90 : c * 10 + 9;
-      const pool = shuffle(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)).slice(0, size[c]).sort((a, b) => a - b);
-      for (let r = 0; r < 3; r++) if (rows[r][c]) rows[r][c] = pool.shift();
-    }
-    return { id: uid(), rows };
+      return shuffle(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i));
+    });
+    return size.map((z) => {
+      let rows;
+      do {
+        rows = [0, 1, 2].map(() => Array(9).fill(0));
+        z.forEach((n, c) => shuffle([0, 1, 2]).slice(0, n).forEach((r) => (rows[r][c] = 1)));
+      } while (rows.some((r) => r.filter(Boolean).length !== 5));
+      z.forEach((n, c) => {
+        const nums = pools[c].splice(0, n).sort((a, b) => a - b);
+        for (const r of rows) if (r[c]) r[c] = nums.shift();
+      });
+      return { id: uid(), rows };
+    });
   }
+}
+
+// Every player's tickets come from one strip, so nobody holds the same number twice,
+// and up to 6 tickets in the whole room share no number at all.
+function deal(r, q, n) {
+  const back = (k) => { while (q.tickets.length > k) { const { s, ...t } = q.tickets.pop(); r.strips[s].push(t); } };
+  back(n);
+  if (q.tickets.length < n) {
+    let s = q.tickets[0]?.s ?? -1;
+    if (s < 0 || r.strips[s].length < n - q.tickets.length) {
+      back(0);
+      s = r.strips.findIndex((x) => x.length >= n);
+      if (s < 0) s = r.strips.push(makeStrip()) - 1;
+    }
+    while (q.tickets.length < n) q.tickets.push({ ...r.strips[s].pop(), s });
+  }
+  const all = Object.values(r.players).flatMap((x) => x.tickets);
+  if (all.length <= 6 && new Set(all.map((t) => t.s)).size > 1) dealAll(r);
+}
+
+function dealAll(r, n) {
+  const want = Object.values(r.players).map((q) => [q, n ?? q.tickets.length]).sort((a, b) => b[1] - a[1]);
+  r.strips = [];
+  for (const [q] of want) { q.tickets = []; q.marks = {}; q.out = []; }
+  for (const [q, k] of want) deal(r, q, k);
 }
 
 function needed(key, rows) {
@@ -62,14 +101,17 @@ export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
-    ctx.blockConcurrencyWhile(async () => { this.r = (await ctx.storage.get("r")) ?? null; });
+    ctx.blockConcurrencyWhile(async () => {
+      this.r = (await ctx.storage.get("r")) ?? null;
+      if (this.r?.phase === "lobby" && !this.r.strips) dealAll(this.r);
+    });
   }
 
   async create(code) {
     if (this.r) return false;
     this.r = {
       code, host: null, phase: "lobby", round: 1, called: [], bag: [], auto: 0, nextAt: 0,
-      price1: 3, price2: 5, strict: false, prizes: freshPrizes(), players: {}, seen: Date.now(),
+      price1: 3, price2: 5, strict: false, prizes: freshPrizes(), players: {}, strips: [], seen: Date.now(),
     };
     await this.save();
     return true;
@@ -196,13 +238,9 @@ export class Room extends DurableObject {
 
     if (id !== r.host) return;
     const lobby = r.phase === "lobby";
-    const setCount = (q, n) => {
-      while (q.tickets.length < n) q.tickets.push(makeTicket());
-      q.tickets.length = n;
-    };
     switch (m.t) {
-      case "count": if (lobby && r.players[m.pid]) setCount(r.players[m.pid], int(m.n, 0, 6)); break;
-      case "everyone": if (lobby) for (const q of Object.values(r.players)) setCount(q, int(m.n, 0, 6)); break;
+      case "count": if (lobby && r.players[m.pid]) deal(r, r.players[m.pid], int(m.n, 0, 6)); break;
+      case "everyone": if (lobby) dealAll(r, int(m.n, 0, 6)); break;
       case "price": if (lobby) { r.price1 = int(m.p1, 0, 9999); r.price2 = int(m.p2, 0, 9999); } break;
       case "prize":
         if (lobby && KEYS.includes(m.k)) {
@@ -214,6 +252,7 @@ export class Room extends DurableObject {
       case "strict": if (lobby) r.strict = !!m.on; break;
       case "kick":
         if (lobby && m.pid !== id && r.players[m.pid]) {
+          deal(r, r.players[m.pid], 0);
           delete r.players[m.pid];
           for (const w of this.ctx.getWebSockets()) if (w.deserializeAttachment() === m.pid) { this.send(w, { t: "kicked" }); w.serializeAttachment(null); w.close(4001, "removed"); }
         }
@@ -230,7 +269,7 @@ export class Room extends DurableObject {
       case "again":
         if (r.phase !== "over") return;
         r.phase = "lobby"; r.round++; r.called = []; r.bag = []; r.prizes = freshPrizes(r.prizes);
-        for (const q of Object.values(r.players)) { const n = q.tickets.length; q.tickets = []; q.marks = {}; q.out = []; setCount(q, n); }
+        dealAll(r);
         break;
       default: return;
     }

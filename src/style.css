@@ -1,4 +1,4 @@
-:root { --ink: #1d1b4c; --cloth: #ffc02e; --cream: #fff6e3; --rasp: #d81e5b; --leaf: #00796d; --soft: #5a567f; color-scheme: light; }
+:root { --ink: #1d1b4c; --cloth: #ffc02e; --cream: #fff6e3; --rasp: #d81e5b; --leaf: #00796d; --soft: #5a567f; color-scheme: only light; }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html { background: var(--cloth); }
 body { font: 500 17px/1.35 "Baloo 2 Variable", system-ui, sans-serif; color: var(--ink); min-height: 100dvh; overflow-x: hidden;
