@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
-import { Coin, Stepper } from "./Coin";
+import { AskButton, Coin, Stepper } from "./Coin";
 import { AVATARS, cost } from "./fun";
 import { getLang, tr } from "./i18n";
-import type { State } from "./net";
+import type { Player, State } from "./net";
 
 type Send = (m: { t: string; [k: string]: unknown }) => void;
 
@@ -29,8 +29,11 @@ export function Tickets({ s, me, send }: { s: State; me: string; send: Send }) {
       else { await navigator.clipboard.writeText(`${text}\n${url}`); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     } catch { /* share sheet closed */ }
   };
+  const buyers = s.players.filter((p) => p.n > 0).length;
   const total = s.players.reduce((n, p) => n + p.n, 0);
   const left = s.pot - s.prizes.reduce((a, p) => a + p.amt, 0);
+
+  const ask = (p: Player) => lobby && p.online && p.n === 0 && p.id !== me;
 
   return (
     <main className="desk">
@@ -56,8 +59,9 @@ export function Tickets({ s, me, send }: { s: State; me: string; send: Send }) {
               <span className="who"><b>{p.name}</b><small>{p.id === me ? t.you : p.online ? t.here : t.away} · <Coin n={p.coins} /></small></span>
               <button className="chip top" aria-label={t.give10(p.name)} onClick={() => send({ t: "top", pid: p.id })}>+10</button>
               <Stepper n={p.n} who={p.name} less={lobby && p.n > 0} more={lobby && p.n < 6 && cost(s, p.n + 1) - cost(s, p.n) <= p.coins} set={(n) => send({ t: "count", pid: p.id, n })} />
-              {p.id !== me && ((lobby && p.n === 0 && p.fresh) || (!p.online && !p.fresh)) && (
+              {p.id !== me && (ask(p) || (lobby && p.n === 0 && p.fresh) || (!p.online && !p.fresh)) && (
                 <div className="more">
+                  {ask(p) && <AskButton name={p.name} ask={() => send({ t: "nudge", pid: p.id })} />}
                   {lobby && p.n === 0 && p.fresh && <button className="link" aria-label={`${t.remove}: ${p.name}`} onClick={() => send({ t: "kick", pid: p.id })}>{t.remove}</button>}
                   {!p.online && !p.fresh && <button className="link" aria-expanded={moving === p.id} onClick={() => setMoving(moving === p.id ? "" : p.id)}>{t.move}</button>}
                 </div>
@@ -95,7 +99,7 @@ export function Tickets({ s, me, send }: { s: State; me: string; send: Send }) {
           <span><b>{t.strict}</b><small>{t.strictHow}</small></span></label>
       </section>
 
-      {lobby && <div className="dock"><button className="btn wide" disabled={!total} onClick={() => send({ t: "start" })}>{total ? t.startGame(total) : t.waiting}</button></div>}
+      {lobby && <div className="dock"><button className="btn wide" disabled={buyers < 2} onClick={() => send({ t: "start" })}>{buyers > 1 ? t.startGame(total) : s.players.length < 2 ? t.need2 : t.need2t}</button></div>}
     </main>
   );
 }

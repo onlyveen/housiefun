@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { setLang, tr, useLang } from "./i18n";
 import type { Key, Note } from "./net";
 
@@ -36,4 +36,10 @@ export function Wallet({ coins, hist, close }: { coins: number; hist: Note[]; cl
 export function LangSwitch({ short }: { short?: boolean }) {
   const lang = useLang();
   return <button className="chip lang" lang={lang === "te" ? "en" : "te"} aria-label={lang === "te" ? "Switch to English" : "తెలుగులోకి మార్చండి"} onClick={() => setLang(lang === "te" ? "en" : "te")}>{lang === "te" ? (short ? "EN" : "English") : short ? "తె" : "తెలుగు"}</button>;
+}
+
+export function AskButton({ name, ask }: { name: string; ask: () => void }) {
+  const [sent, setSent] = useState(false);
+  useEffect(() => { if (!sent) return; const x = setTimeout(() => setSent(false), 5000); return () => clearTimeout(x); }, [sent]);
+  return <button className="chip ask" aria-label={tr().askWho(name)} disabled={sent} onClick={() => { ask(); setSent(true); }}>{sent ? tr().asked : tr().ask}</button>;
 }

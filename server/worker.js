@@ -235,6 +235,16 @@ export class Room extends DurableObject {
       return this.sync();
     }
 
+    if (m.t === "nudge") {
+      const q = r.players[m.pid];
+      if (r.phase !== "lobby" || !q || q === p || q.tickets.length) return;
+      this.nudged ??= {};
+      if (Date.now() - (this.nudged[m.pid] ?? 0) < 5000) return;
+      this.nudged[m.pid] = Date.now();
+      for (const w of this.ctx.getWebSockets()) if (w.deserializeAttachment() === m.pid) this.send(w, { t: "ev", k: "nudge", name: p.name, msg: p.name + " is asking you to play!" });
+      return;
+    }
+
     if (m.t === "claim") {
       const pr = KEYS.includes(m.k) && r.prizes[m.k];
       if (!pr || !pr.on || r.phase === "lobby" || !p.tickets.length) return;
@@ -327,7 +337,9 @@ export class Room extends DurableObject {
         }
         break;
       case "start":
-        if (!lobby || !Object.values(r.players).some((q) => q.tickets.length) || !KEYS.some((k) => r.prizes[k].on)) return;
+        if (!lobby) return;
+        if (Object.values(r.players).filter((q) => q.tickets.length).length < 2) return tell("At least 2 players need tickets to start");
+        if (!KEYS.some((k) => r.prizes[k].on)) return;
         r.pot = potOf(r); r.carry = 0;
         for (const q of Object.values(r.players)) {
           const n = q.tickets.length;

@@ -28,6 +28,9 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
       if (speak.current) say(t.won(e.name, t.prize[e.prize].name));
     } else if (e.k === "close") {
       setBanner({ id: Date.now(), kind: "close", title: t.won(e.name, t.prize[e.prize].name), text: t.faster(e.by, e.other) });
+    } else if (e.k === "nudge") {
+      setTab("play"); sfx.win(); navigator.vibrate?.([120, 80, 120]);
+      setBanner({ id: Date.now(), kind: "close", title: t.nudge(e.name), text: t.nudgeText });
     } else if (e.k === "bogey") {
       sfx.oops();
       setBanner({ id: Date.now(), kind: "bogey", title: t.bogey, text: t.bogeyText(e.name, t.prize[e.prize].name, e.out) });

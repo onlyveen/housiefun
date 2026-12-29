@@ -47,7 +47,7 @@ const en = {
   one: "1 ticket", two: "2 tickets", price: (l: string) => `Price of ${l}`, auto: "Auto", prizeFor: (p: string) => `${p} prize`,
   spare: (n: number) => `${n} coin${s(n)} of the pot ${n === 1 ? "has" : "have"} no prize yet. Anything left rolls into the next round.`,
   strict: "Strict bogey", strictHow: "A wrong claim puts your closest ticket out",
-  startGame: (n: number) => `Start game with ${n} ticket${s(n)}`, waiting: "Waiting for tickets to be bought",
+  startGame: (n: number) => `Start game with ${n} ticket${s(n)}`,
   ready: "Your tickets are ready", buy: "Buy your tickets", howMany: "How many do you want?",
   rate: (a: number, b: number, have: number, left: boolean) => `1 for ${a}, 2 for ${b}. You have ${have} coin${s(have)}${left ? " left" : ""}`,
   outMaster: "You're out of coins. Top up from the Tickets tab.", outPlayer: "Not enough coins for another. Ask the master for more.",
@@ -58,6 +58,9 @@ const en = {
   call: "Call number", byItself: "Call by itself", tap: "Tap", claim: "Claim", claimP: (p: string) => `Claim ${p}`,
   first: "First number coming up", last: "Last numbers", all: "All", hide: "Hide",
   done: (n: number) => `Round ${n} is done`, nobody: "Nobody claimed a prize this time.", roll: (n: number) => `${n} coin${s(n)} nobody won will roll into the next round.`,
+  ask: "Ask to play", asked: "Asked", askWho: (w: string) => `Ask ${w} to play`, nudge: (w: string) => `${w} is asking you to play!`, nudgeText: "Pick your tickets",
+  online: (n: number) => `${n} online`, noTicket: "No ticket yet", alone: "You're the only one here. Housie needs at least 2 players, so share the room code.",
+  need2: "Needs at least 2 players", need2t: "2 players need tickets to start",
   board: "Leaderboard", next: "Next round", nextWait: "The master can start the next round.",
   nick: (n: number) => NICK[n] ?? (n < 10 ? `Only number ${n}` : n % 10 ? `${Math.floor(n / 10)} and ${n % 10}` : `Blind ${n}`),
   prize: {
@@ -90,7 +93,7 @@ const te: typeof en = {
   one: "1 టికెట్", two: "2 టికెట్లు", price: (l) => `${l} ధర`, auto: "ఆటో", prizeFor: (p) => `${p} బహుమతి`,
   spare: (n) => `${n} ${n === 1 ? "కాయిన్‌కి" : "కాయిన్లకి"} ఇంకా బహుమతి లేదు. మిగిలినవి తర్వాతి రౌండ్‌కి వెళ్తాయి.`,
   strict: "కఠిన బోగీ", strictHow: "తప్పుగా అడిగితే మీ దగ్గరి టికెట్ అవుట్",
-  startGame: (n) => `${n} ${n === 1 ? "టికెట్‌తో" : "టికెట్లతో"} ఆట మొదలుపెట్టండి`, waiting: "టికెట్లు కొనే వరకు ఆగండి",
+  startGame: (n) => `${n} ${n === 1 ? "టికెట్‌తో" : "టికెట్లతో"} ఆట మొదలుపెట్టండి`,
   ready: "మీ టికెట్లు సిద్ధం", buy: "టికెట్లు కొనండి", howMany: "ఎన్ని కావాలి?",
   rate: (a, b, have, left) => `1కి ${a}, 2కి ${b}. మీ దగ్గర ${left ? "ఇంకా " : ""}${have} ${have === 1 ? "కాయిన్ ఉంది" : "కాయిన్లు ఉన్నాయి"}`,
   outMaster: "మీ కాయిన్లు సరిపోవు. టికెట్లు ట్యాబ్‌లో +10 నొక్కండి.", outPlayer: "ఇంకో టికెట్‌కి కాయిన్లు సరిపోవు. మాస్టర్‌ని అడగండి.",
@@ -101,6 +104,9 @@ const te: typeof en = {
   call: "నంబర్ పిలవండి", byItself: "దానంతట అదే పిలవడం", tap: "నొక్కి", claim: "అడగండి", claimP: (p) => `${p} అడగండి`,
   first: "మొదటి నంబర్ వస్తోంది", last: "వచ్చిన నంబర్లు", all: "అన్నీ", hide: "మూసెయ్",
   done: (n) => `రౌండ్ ${n} అయిపోయింది`, nobody: "ఈసారి ఎవరూ బహుమతి గెలవలేదు.", roll: (n) => `ఎవరూ గెలవని ${n} ${n === 1 ? "కాయిన్" : "కాయిన్లు"} తర్వాతి రౌండ్‌కి వెళ్తాయి.`,
+  ask: "ఆడమని పిలవండి", asked: "పిలిచారు", askWho: (w) => `${w} ని ఆడమని పిలవండి`, nudge: (w) => `${w} మిమ్మల్ని ఆటకి పిలుస్తున్నారు!`, nudgeText: "మీ టికెట్లు కొనండి",
+  online: (n) => `${n} ఆన్‌లైన్`, noTicket: "ఇంకా టికెట్ లేదు", alone: "ఇక్కడ మీరు ఒక్కరే ఉన్నారు. హౌసీకి కనీసం ఇద్దరు కావాలి, రూమ్ కోడ్ పంపండి.",
+  need2: "కనీసం ఇద్దరు ఆటగాళ్ళు కావాలి", need2t: "మొదలుపెట్టడానికి ఇద్దరికి టికెట్లు ఉండాలి",
   board: "ఎవరి దగ్గర ఎన్ని", next: "తర్వాతి రౌండ్", nextWait: "మాస్టర్ తర్వాతి రౌండ్ మొదలుపెడతారు.",
   nick: teluguNumber,
   prize: {
@@ -112,6 +118,7 @@ const te: typeof en = {
   server: (m) => {
     const rules: [RegExp, string][] = [
       [/^Not enough coins/, "కాయిన్లు సరిపోవు. మాస్టర్‌ని అడగండి"],
+      [/^At least 2 players/, "మొదలుపెట్టడానికి ఇద్దరికి టికెట్లు ఉండాలి"],
       [/^Your tickets are out/, "మీ టికెట్లు అవుట్ అయ్యాయి"],
       [/^Too late, (.+) was faster$/, "ఆలస్యమైంది, $1 ముందే గెలిచారు"],
       [/^Nearly!/, "దగ్గరికి వచ్చారు! ముందు నంబర్లు అన్నీ కొట్టేసి, తర్వాత అడగండి"],

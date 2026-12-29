@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Coin, Stepper } from "./Coin";
+import { AskButton, Coin, Stepper } from "./Coin";
 import { AVATARS, PENS, cost, sfx, stroke } from "./fun";
 import { tr } from "./i18n";
 import { load, save, type State, type Ticket } from "./net";
@@ -67,7 +67,15 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
           </div>
           {n < 6 && next > purse && <p>{host ? L.outMaster : L.outPlayer}</p>}
           <p>{host ? L.whenReady : L.canChange}</p>
-          <div className="faces">{s.players.map((p) => <span key={p.id} className={p.online ? "" : "away"}><i aria-hidden>{AVATARS[p.av]}</i>{p.name}</span>)}</div>
+          <div className="head"><h2>{L.players}</h2><b className="pot">{L.online(s.players.filter((p) => p.online).length)}</b></div>
+          <ul className="players here">{[...s.players].sort((a, b) => +b.online - +a.online).map((p) => (
+            <li key={p.id} className={p.online ? "" : "away"}>
+              <span className="face" aria-hidden>{AVATARS[p.av]}{p.online && <i className="dot" />}</span>
+              <span className="who"><b>{p.id === me ? L.you : p.name}</b><small>{!p.online ? L.away : p.n ? L.nTickets(p.n) : L.noTicket}</small></span>
+              {p.online && p.n === 0 && p.id !== me && <AskButton name={p.name} ask={() => send({ t: "nudge", pid: p.id })} />}
+            </li>
+          ))}</ul>
+          {s.players.length < 2 && <p>{L.alone}</p>}
           {host && <button className="btn" onClick={toTickets}>{L.toTickets}</button>}
         </section>
       )}

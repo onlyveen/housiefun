@@ -17,6 +17,7 @@ export type Ev =
   | { k: "call"; n: number } | { k: "start" } | { k: "tell"; msg: string }
   | { k: "bogey"; name: string; prize: Key; out: boolean }
   | { k: "win"; pid: string; name: string; prize: Key; tie: number; amt: number }
+  | { k: "nudge"; name: string }
   | { k: "close"; name: string; prize: Key; other: string; by: number };
 export type Link = "connecting" | "open" | "nope" | "kicked" | "full";
 
