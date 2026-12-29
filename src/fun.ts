@@ -21,6 +21,7 @@ export const sfx = {
     const s = ac.createBufferSource(), f = ac.createBiquadFilter();
     s.buffer = buf; f.type = "bandpass"; f.frequency.value = 3200; s.connect(f).connect(ac.destination); s.start();
   },
+  tick() { tone(880, 0, 0.07, "sine", 0.07); },
   pop() { tone(420, 0, 0.09); tone(640, 0.07, 0.14); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.24)); },
   oops() { tone(220, 0, 0.2, "sawtooth", 0.06); tone(150, 0.17, 0.32, "sawtooth", 0.06); },

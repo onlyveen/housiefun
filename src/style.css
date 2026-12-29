@@ -56,7 +56,7 @@ label { font-weight: 700; }
 #code { text-transform: uppercase; letter-spacing: .18em; }
 
 .room { max-width: 640px; margin: auto; padding: env(safe-area-inset-top) 12px 0; }
-.room > header { display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 4px 6px; padding: 6px 0; }
+.room > header { display: flex; align-items: center; gap: 5px; padding: 6px 0; }
 .code { font-size: 22px; font-weight: 800; letter-spacing: .14em; }
 .offline { background: var(--ink); color: #fff; text-align: center; border-radius: 10px; padding: 6px; font-weight: 600; margin-bottom: 8px; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; background: #1d1b4c; border-radius: 16px; padding: 5px; margin-bottom: 12px; }
@@ -173,9 +173,6 @@ dialog::backdrop { background: #1d1b4c99; }
 .wallet p small { max-width: 32ch; }
 .balance { font-size: 44px; line-height: 1.1; }
 
-.voice { display: grid; place-items: center; width: 44px; padding: 0; }
-.room > header .chip { padding-inline: 11px; } .room > header .voice { padding: 0; }
-.home { position: relative; }
 .home > .lang { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 14px; padding-inline: 18px; }
 /* Telugu letters stack above and below the line, so they need more room and slightly smaller type. */
 :lang(te) body, :lang(te) small { line-height: 1.45; }
@@ -188,3 +185,34 @@ dialog::backdrop { background: #1d1b4c99; }
 .dot { position: absolute; right: -3px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; background: #12a150; border: 2px solid var(--cream); }
 .lobby .head { margin: 6px 0 -10px; }
 .ask { background: var(--rasp); color: #fff; } .ask:disabled { background: #e5d7b8; color: var(--ink); }
+
+.room > header .chip { padding-inline: 10px; }
+.room > header .icon { position: relative; display: grid; place-items: center; width: 44px; padding: 0; }
+.room > header .code { font-size: 20px; letter-spacing: .08em; padding-left: 4px; }
+.unread { position: absolute; top: -4px; right: -4px; min-width: 21px; height: 21px; padding: 2px 4px 0; border-radius: 99px; background: var(--rasp); color: #fff; font-size: 13px; line-height: 19px; }
+.chatbox { max-height: none; margin-bottom: var(--kb, 0px); }
+.chat { display: flex; flex-direction: column; gap: 8px; height: min(76dvh, calc(var(--vh, 100dvh) - 12px)); background: var(--cream); color: var(--ink); border-radius: 24px 24px 0 0; padding: 8px 14px calc(12px + env(safe-area-inset-bottom)); }
+.chat .head h2 { flex: 1; } .chat .head { margin: 0; }
+.chat ul { flex: 1; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; overscroll-behavior: contain; }
+.chat ul::before { content: ""; margin-top: auto; }
+.chat li { display: flex; align-items: flex-end; gap: 7px; }
+.chat li > div { background: #fff; border-radius: 16px 16px 16px 4px; padding: 6px 13px 5px; max-width: 76%; overflow-wrap: anywhere; }
+.chat .mine { flex-direction: row-reverse; } .chat .mine > div { background: #ffdf94; border-radius: 16px 16px 4px 16px; }
+.chat li > button { width: 32px; height: 40px; font-size: 20px; color: var(--soft); }
+.chat .empty { justify-content: center; text-align: center; color: var(--soft); margin: auto; max-width: 28ch; }
+.reacts { display: grid; grid-template-columns: repeat(8, 1fr); }
+.reacts button { font-size: 25px; min-height: 44px; padding: 0; transition: transform .12s; } .reacts button:active { transform: scale(1.35); }
+.quick { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px; flex: none; } .quick::-webkit-scrollbar { display: none; }
+.quick .chip { flex: none; font-weight: 600; }
+.chat form { display: flex; gap: 8px; }
+.chat input { flex: 1; min-width: 0; background: #fff; border: 2px solid #d9cdb4; border-radius: 14px; padding: 8px 14px 6px; min-height: 48px; }
+.chat .btn { padding-inline: 16px; }
+.peek { position: fixed; z-index: 15; left: 12px; right: 12px; max-width: 420px; margin: auto; bottom: calc(150px + env(safe-area-inset-bottom)); display: flex; gap: 9px; align-items: center; text-align: left; background: #fff; border-radius: 18px; padding: 9px 14px; box-shadow: 0 4px 0 #1d1b4c33; animation: pop .3s cubic-bezier(.3, 1.6, .5, 1); overflow-wrap: anywhere; }
+.floats { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; margin: 0; background: none; pointer-events: none; overflow: hidden; z-index: 28; display: block; }
+.floats span { position: absolute; bottom: 90px; font-size: 46px; line-height: 1; text-align: center; animation: rise 2.6s ease-out both; }
+.floats small { font-weight: 700; color: var(--ink); background: #fff; border-radius: 9px; padding: 2px 7px 0; }
+@keyframes rise { 0% { transform: scale(.3); opacity: 0; } 12% { transform: translateY(-40px) scale(1.15); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-62dvh) rotate(12deg); opacity: 0; } }
+.seg { display: flex; background: var(--ink); border-radius: 13px; padding: 3px; }
+.seg button { color: #fff; font-weight: 700; min-height: 44px; border-radius: 10px; padding: 3px 11px 0; font-size: 15px; } .seg [aria-checked=true] { background: var(--cloth); color: var(--ink); }
+.room > header .code { flex: 1; } .room > header .icon, .room > header .chip { flex: none; }
+.room > header .purse { min-width: 60px; }

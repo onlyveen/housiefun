@@ -10,10 +10,12 @@ export type Prize = { k: Key; on: boolean; fixed: boolean; amt: number; won: Win
 export type Player = { id: string; name: string; av: number; n: number; coins: number; fresh: boolean; online: boolean };
 export type State = {
   code: string; host: string; phase: "lobby" | "play" | "over"; round: number; called: number[]; auto: number;
-  price1: number; price2: number; strict: boolean; pot: number; carry: number; left: number; prizes: Prize[]; players: Player[];
+  price1: number; price2: number; strict: boolean; talk?: "all" | "quick" | "off"; pot: number; carry: number; left: number; prizes: Prize[]; players: Player[];
   tickets: Ticket[]; marks: Record<string, number[]>; out: string[]; hist: Note[];
 };
+export type Msg = { id: string; pid: string; name: string; av: number; q?: number; text?: string };
 export type Ev =
+  | { k: "msg"; c: Msg } | { k: "react"; e: string; name: string }
   | { k: "call"; n: number } | { k: "start" } | { k: "tell"; msg: string }
   | { k: "bogey"; name: string; prize: Key; out: boolean }
   | { k: "win"; pid: string; name: string; prize: Key; tie: number; amt: number }
@@ -33,6 +35,7 @@ export async function createRoom(): Promise<string> {
 export function useRoom(code: string, name: string, av: number, onEvent: (e: Ev) => void) {
   const [state, setState] = useState<State | null>(null);
   const [me, setMe] = useState("");
+  const [chat, setChat] = useState<Msg[]>([]);
   const [link, setLink] = useState<Link>("connecting");
   const sock = useRef<WebSocket | null>(null);
   const queue = useRef<object[]>([]);
@@ -58,6 +61,9 @@ export function useRoom(code: string, name: string, av: number, onEvent: (e: Ev)
           setMe(m.id); setLink("open"); tries = 0; ready.current = true;
           for (const q of queue.current.splice(0)) ws.send(JSON.stringify(q));
         } else if (m.t === "state") setState(m.s);
+        else if (m.t === "chat") setChat(m.list);
+        else if (m.t === "msg") { setChat((l) => [...l, m.c].slice(-40)); handler.current({ k: "msg", c: m.c }); }
+        else if (m.t === "react") handler.current({ k: "react", e: m.e, name: m.name });
         else if (m.t === "ev") handler.current(m);
         else if (m.t === "nope" || m.t === "kicked" || m.t === "full") { stop = true; setLink(m.t); }
       };
@@ -88,5 +94,5 @@ export function useRoom(code: string, name: string, av: number, onEvent: (e: Ev)
     if (ready.current && sock.current?.readyState === WebSocket.OPEN) sock.current.send(JSON.stringify(m));
     else if (m.t === "mark") queue.current.push(m);
   }, []);
-  return { state, me, link, send };
+  return { state, me, chat, link, send };
 }

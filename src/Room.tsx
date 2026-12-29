@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { say, sayNumber, sfx, wakeAudio } from "./fun";
 import { tr } from "./i18n";
-import { useRoom, load, save, type Ev } from "./net";
+import { useRoom, load, save, type Ev, type Msg } from "./net";
 import { Tickets } from "./Tickets";
 import { Play } from "./Play";
+import { Chat, ChatButton, line } from "./Chat";
+import { AVATARS } from "./fun";
 import { Coin, LangSwitch, Wallet } from "./Coin";
 
 type Banner = { id: number; kind: "win" | "close" | "bogey" | "tell"; title: string; text?: string };
@@ -13,12 +15,25 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
   const [banner, setBanner] = useState<Banner | null>(null);
   const [voice, setVoice] = useState<boolean | null>(() => load("voice", null));
   const [wallet, setWallet] = useState(false);
+  const [talking, setTalking] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [peek, setPeek] = useState<Msg | null>(null);
+  const [floats, setFloats] = useState<{ id: number; e: string; name: string; x: number }[]>([]);
+  const chatOpen = useRef(false);
+  chatOpen.current = talking;
   const speak = useRef(false);
   const mine = useRef("");
 
   const onEvent = useCallback((e: Ev) => {
     const t = tr();
-    if (e.k === "call") {
+    if (e.k === "msg") {
+      if (e.c.pid === mine.current || chatOpen.current) return;
+      sfx.tick(); setUnread((n) => n + 1); setPeek(e.c);
+    } else if (e.k === "react") {
+      const id = Math.random();
+      setFloats((f) => [...f.slice(-14), { id, e: e.e, name: e.name, x: 8 + Math.random() * 74 }]);
+      setTimeout(() => setFloats((f) => f.filter((x) => x.id !== id)), 2600);
+    } else if (e.k === "call") {
       sfx.pop();
       if (speak.current) sayNumber(e.n);
     } else if (e.k === "start") { setTab("play"); sfx.win(); }
@@ -37,7 +52,7 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
     } else setBanner({ id: Date.now(), kind: "tell", title: t.server(e.msg) });
   }, []);
 
-  const { state: s, me, link, send } = useRoom(code, name, av, onEvent);
+  const { state: s, me, chat, link, send } = useRoom(code, name, av, onEvent);
   mine.current = me;
   const host = !!s && s.host === me;
   speak.current = voice ?? host; // the master's phone calls out by default, so a room full of phones doesn't echo
@@ -47,6 +62,11 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
     if (link === "kicked") leave(tr().kicked);
     if (link === "full") leave(tr().full);
   }, [link, code, leave]);
+  useEffect(() => {
+    if (!peek) return;
+    const timer = setTimeout(() => setPeek(null), 3500);
+    return () => clearTimeout(timer);
+  }, [peek]);
   useEffect(() => {
     if (!banner) return;
     const timer = setTimeout(() => setBanner(null), banner.kind === "win" || banner.kind === "close" ? 4200 : 3000);
@@ -69,10 +89,11 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
     <div className="room">
       {wallet && <Wallet coins={mineNow} hist={s.hist ?? []} close={() => setWallet(false)} />}
       <header>
-        <button className="link" onClick={() => leave()}>{t.leave}</button>
+        <button className="chip icon" aria-label={t.leave} onClick={() => leave()}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M14.5 5l-7 7 7 7" /></svg></button>
         <strong className="code">{code}</strong>
+        {s.talk !== "off" && <ChatButton unread={unread} open={() => { setTalking(true); setUnread(0); setPeek(null); }} />}
         <LangSwitch short />
-        <button className="chip voice" aria-label={speak.current ? t.voiceOn : t.voiceOff} onClick={() => { const v = !speak.current; setVoice(v); save("voice", v); if (v) say(t.voiceOn); else speechSynthesis?.cancel(); }}>
+        <button className="chip icon" aria-label={speak.current ? t.voiceOn : t.voiceOff} onClick={() => { const v = !speak.current; setVoice(v); save("voice", v); if (v) say(t.voiceOn); else speechSynthesis?.cancel(); }}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
             {speak.current ? <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
@@ -88,6 +109,9 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
         </nav>
       )}
       {host && tab === "tickets" ? <Tickets s={s} me={me} send={send} /> : <Play s={s} me={me} host={host} send={send} toTickets={() => setTab("tickets")} />}
+      {talking && s.talk !== "off" && <Chat s={s} me={me} list={chat} send={send} close={() => setTalking(false)} />}
+      {peek && !talking && s.talk !== "off" && <button key={peek.id} className="peek" onClick={() => { setTalking(true); setUnread(0); setPeek(null); }}><span aria-hidden>{AVATARS[peek.av]}</span><span><b>{peek.name}</b> {line(peek)}</span></button>}
+      <Floats list={floats} />
       <div aria-live="assertive">
         {banner && (
           <div key={banner.id} className={`banner ${banner.kind}`} onClick={() => setBanner(null)}>
@@ -98,6 +122,17 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
       {banner?.kind === "win" && <Confetti key={`c${banner.id}`} />}
     </div>
   );
+}
+
+// A popover, so emojis also float above the open chat sheet.
+function Floats({ list }: { list: { id: number; e: string; name: string; x: number }[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el?.showPopover) return;
+    try { if (el.matches(":popover-open")) el.hidePopover(); if (list.length) el.showPopover(); } catch { /* older phones just show it below */ }
+  }, [list.length]);
+  return <div ref={box} popover="manual" className="floats" aria-hidden>{list.map((f) => <span key={f.id} style={{ left: `${f.x}%` }}>{f.e}<small>{f.name}</small></span>)}</div>;
 }
 
 function Confetti() {

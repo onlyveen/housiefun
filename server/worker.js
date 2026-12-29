@@ -78,6 +78,34 @@ function needed(key, rows) {
   return line.flat();
 }
 
+// Chat filter. Rude words (English, Hindi, Telugu), links and phone numbers become a shy monkey.
+// Words that look rude but aren't must pass: Gandhi, chutney, dengue, guddu, and "randi" (Telugu for "please come").
+const HIDE = "🙈";
+const BAD = new RegExp("^(?:" + [
+  "shit(?:s|ty|ter|head)?", "bitch(?:es|y)?", "bastards?", "ass(?:es|hole.*)?", "arse(?:hole)?", "dick(?:s|head)?", "cock(?:s|sucker)?", "cunts?",
+  "puss(?:y|ies)", "sluts?", "whores?", "porn.*", "sex(?:y|ting)?", "nud(?:e|es|ity)", "boob(?:s|ies)?", "tits", "penis", "vagina", "rap(?:e|ed|ist)",
+  "nigg(?:a|er).*", "fag(?:s|got.*)?", "wank.*", "kys",
+  "chut", "choot", "choot?iy.*", "ga+nd(?:u|oo)?", "lund", "la[uv]d[ae]", "harami.*", "jhaa?nt.*", "kamin[ae]",
+  "lanj.*", "deng(?!ue).+", "puku.*", "pooku.*", "gudda", "sulli", "kojja",
+].join("|") + ")$");
+const BAD_INSIDE = /fuck|bullshit|chutiy|madarch|b(?:eh|h)e?nch|bhosa?d|lanja|modda|ripuk|asshole/;
+const BAD_SCRIPT = /^(?:లంజ|దెంగ|మొడ్డ|పూకు|ఎర్రిపూ|గుద్ద$|चूत|मादरच|बहनच|भोसड|गांड|लंड|रंडी)/;
+const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s", "!": "i" };
+const rude = (word) => {
+  const raw = word.normalize("NFKC").toLowerCase();
+  if (!/\p{L}/u.test(raw)) return false;
+  if (BAD_SCRIPT.test(raw.replace(/^[^\p{L}]+|[^\p{L}\p{M}]+$/gu, "").normalize("NFC"))) return true;
+  const plain = raw.replace(/!+$/, "").replace(/[013457@$!]/g, (c) => LEET[c]).replace(/[^a-z]/g, "");
+  return [plain.replace(/(.)\1{2,}/g, "$1"), plain.replace(/(.)\1{2,}/g, "$1$1"), plain.replace(/(.)\1+/g, "$1")].some((t) => BAD.test(t) || BAD_INSIDE.test(t));
+};
+const clean = (text, max) => String(text ?? "").replace(/[\u0000-\u001f\u200b\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, max)
+  .replace(/https?:\S+|www\.\S+|\S+\.(?:com|in|net|org|co|io|app|me|ly)(?![a-z])\S*/gi, HIDE)
+  .replace(/(?:\+\d{1,3}[ -]?)?\d{5}[ -]?\d{5}|\d{7,}/g, HIDE)
+  .replace(/(?<!\S)(?:\S ){2,}\S(?!\S)/g, (run) => (rude(run.replace(/ /g, "")) ? HIDE : run))
+  .replace(/\S+/g, (w) => (rude(w) ? HIDE : w));
+const REACTIONS = ["😂", "👏", "😭", "🔥", "🎉", "😱", "🙏", "❤️"];
+const QUICK = 10;
+
 const cost = (r, n) => Math.floor(n / 2) * r.price2 + (n % 2) * r.price1;
 // The pot follows ticket sales in the lobby and is fixed once coins are taken at the start.
 const potOf = (r) => r.phase === "lobby"
@@ -169,7 +197,7 @@ export class Room extends DurableObject {
     const online = new Set(live.map((w) => w.deserializeAttachment()));
     const base = {
       code: r.code, host: r.host, phase: r.phase, round: r.round, called: r.called, auto: r.auto,
-      price1: r.price1, price2: r.price2, strict: r.strict, pot, carry: r.carry, left: pot - paidOut(r),
+      price1: r.price1, price2: r.price2, strict: r.strict, talk: r.talk ?? "all", pot, carry: r.carry, left: pot - paidOut(r),
       prizes: KEYS.map((k) => ({ k, on: r.prizes[k].on, fixed: r.prizes[k].amt !== null, amt: out[k], won: r.prizes[k].won })),
       players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, av: p.av, n: p.tickets.length, coins: balance(r, p), fresh: isNew(p), online: online.has(id) })),
     };
@@ -205,10 +233,11 @@ export class Room extends DurableObject {
         r.host ??= id;
       }
       const p = r.players[id];
-      p.name = String(m.name ?? "").trim().slice(0, 16) || "Player";
+      p.name = clean(m.name, 16) || "Player";
       p.av = int(m.av, 0, 11);
       ws.serializeAttachment(id);
       this.send(ws, { t: "me", id, token: p.token });
+      this.send(ws, { t: "chat", list: r.chat ?? [] });
       await this.save();
       return this.sync();
     }
@@ -233,6 +262,24 @@ export class Room extends DurableObject {
       deal(r, p, can);
       await this.save();
       return this.sync();
+    }
+
+    if (m.t === "say" || m.t === "react") {
+      const talk = r.talk ?? "all", now = Date.now();
+      if (talk === "off" || (talk === "quick" && typeof m.text === "string")) return;
+      const recent = ((this.spoke ??= {})[id] ?? []).filter((t) => now - t < 10000);
+      if (recent.length >= 10) return tell("Slow down a little, then try again");
+      this.spoke[id] = [...recent, now];
+      if (m.t === "react") {
+        if (REACTIONS.includes(m.e)) this.all({ t: "react", e: m.e, name: p.name });
+        return;
+      }
+      const c = { id: uid(), pid: id, name: p.name, av: p.av };
+      if (Number.isInteger(m.q) && m.q >= 0 && m.q < QUICK) c.q = m.q;
+      else if (!(c.text = clean(m.text, 80))) return;
+      r.chat = [...(r.chat ?? []), c].slice(-40);
+      this.all({ t: "msg", c });
+      return this.ctx.storage.put("r", r);
     }
 
     if (m.t === "nudge") {
@@ -327,6 +374,11 @@ export class Room extends DurableObject {
           if (typeof m.on === "boolean") q.on = m.on;
           if ("amt" in m && m.k !== "full") q.amt = m.amt === null ? null : int(m.amt, 0, 99999);
         }
+        break;
+      case "talk": if (["all", "quick", "off"].includes(m.v)) r.talk = m.v; break;
+      case "unsay":
+        r.chat = (r.chat ?? []).filter((c) => c.id !== m.id);
+        this.all({ t: "chat", list: r.chat });
         break;
       case "strict": if (lobby) r.strict = !!m.on; break;
       case "kick":

@@ -61,6 +61,10 @@ const en = {
   ask: "Ask to play", asked: "Asked", askWho: (w: string) => `Ask ${w} to play`, nudge: (w: string) => `${w} is asking you to play!`, nudgeText: "Pick your tickets",
   online: (n: number) => `${n} online`, noTicket: "No ticket yet", alone: "You're the only one here. Housie needs at least 2 players, so share the room code.",
   need2: "Needs at least 2 players", need2t: "2 players need tickets to start",
+  chat: "Chat", unread: (n: number) => `${n} new`, chatEmpty: "Say something fun! Rude words, links and phone numbers turn into 🙈", typeHere: "Type a message", send: "Send",
+  quickOnly: "The master has set the chat to ready-made lines only.", react: (e: string) => `Send ${e} to everyone`,
+  talkHow: { all: "Typing, ready-made lines and emojis. Rude words are hidden", quick: "Only ready-made lines and emojis", off: "Nobody can chat" }, talk: { all: "On", quick: "Lines only", off: "Off" },
+  quick: ["All the best!", "Just one more number!", "Shake the bag well!", "My number never comes 😭", "Slow down, master!", "Call faster!", "Full house is mine! 😎", "Well played! 👏", "Snack break! 🍿", "One more round?"],
   board: "Leaderboard", next: "Next round", nextWait: "The master can start the next round.",
   nick: (n: number) => NICK[n] ?? (n < 10 ? `Only number ${n}` : n % 10 ? `${Math.floor(n / 10)} and ${n % 10}` : `Blind ${n}`),
   prize: {
@@ -107,6 +111,10 @@ const te: typeof en = {
   ask: "ఆడమని పిలవండి", asked: "పిలిచారు", askWho: (w) => `${w} ని ఆడమని పిలవండి`, nudge: (w) => `${w} మిమ్మల్ని ఆటకి పిలుస్తున్నారు!`, nudgeText: "మీ టికెట్లు కొనండి",
   online: (n) => `${n} ఆన్‌లైన్`, noTicket: "ఇంకా టికెట్ లేదు", alone: "ఇక్కడ మీరు ఒక్కరే ఉన్నారు. హౌసీకి కనీసం ఇద్దరు కావాలి, రూమ్ కోడ్ పంపండి.",
   need2: "కనీసం ఇద్దరు ఆటగాళ్ళు కావాలి", need2t: "మొదలుపెట్టడానికి ఇద్దరికి టికెట్లు ఉండాలి",
+  chat: "కబుర్లు", unread: (n) => `${n} కొత్తవి`, chatEmpty: "సరదాగా ఏదైనా చెప్పండి! చెడ్డ మాటలు, లింకులు, ఫోన్ నంబర్లు 🙈 అయిపోతాయి", typeHere: "ఇక్కడ రాయండి", send: "పంపండి",
+  quickOnly: "మాస్టర్ రెడీ మాటలు మాత్రమే పంపేలా పెట్టారు.", react: (e) => `అందరికీ ${e} పంపండి`,
+  talkHow: { all: "రాయొచ్చు, రెడీ మాటలు, ఎమోజీలు. చెడ్డ మాటలు కనిపించవు", quick: "రెడీ మాటలు, ఎమోజీలు మాత్రమే", off: "ఎవరూ మాట్లాడలేరు" }, talk: { all: "ఆన్", quick: "రెడీ మాటలు", off: "ఆఫ్" },
+  quick: ["ఆల్ ది బెస్ట్!", "ఇంకొక్క నంబరే!", "సంచి బాగా కలపండి!", "నా నంబర్ అస్సలు రావట్లేదు 😭", "కొంచెం నెమ్మదిగా, మాస్టర్!", "త్వరగా పిలవండి!", "ఫుల్ హౌస్ నాదే! 😎", "బాగా ఆడారు! 👏", "స్నాక్స్ బ్రేక్! 🍿", "ఇంకో రౌండ్ ఆడదామా?"],
   board: "ఎవరి దగ్గర ఎన్ని", next: "తర్వాతి రౌండ్", nextWait: "మాస్టర్ తర్వాతి రౌండ్ మొదలుపెడతారు.",
   nick: teluguNumber,
   prize: {
@@ -119,6 +127,7 @@ const te: typeof en = {
     const rules: [RegExp, string][] = [
       [/^Not enough coins/, "కాయిన్లు సరిపోవు. మాస్టర్‌ని అడగండి"],
       [/^At least 2 players/, "మొదలుపెట్టడానికి ఇద్దరికి టికెట్లు ఉండాలి"],
+      [/^Slow down a little/, "కొంచెం ఆగి మళ్ళీ పంపండి"],
       [/^Your tickets are out/, "మీ టికెట్లు అవుట్ అయ్యాయి"],
       [/^Too late, (.+) was faster$/, "ఆలస్యమైంది, $1 ముందే గెలిచారు"],
       [/^Nearly!/, "దగ్గరికి వచ్చారు! ముందు నంబర్లు అన్నీ కొట్టేసి, తర్వాత అడగండి"],

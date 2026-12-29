@@ -99,6 +99,13 @@ export function Tickets({ s, me, send }: { s: State; me: string; send: Send }) {
           <span><b>{t.strict}</b><small>{t.strictHow}</small></span></label>
       </section>
 
+      <section className="paper talk">
+        <div className="head"><h2>{t.chat}</h2>
+          <div className="seg" role="radiogroup" aria-label={t.chat}>{(["all", "quick", "off"] as const).map((v) => <button key={v} role="radio" aria-checked={(s.talk ?? "all") === v} onClick={() => send({ t: "talk", v })}>{t.talk[v]}</button>)}</div>
+        </div>
+        <small>{t.talkHow[s.talk ?? "all"]}</small>
+      </section>
+
       {lobby && <div className="dock"><button className="btn wide" disabled={buyers < 2} onClick={() => send({ t: "start" })}>{buyers > 1 ? t.startGame(total) : s.players.length < 2 ? t.need2 : t.need2t}</button></div>}
     </main>
   );
