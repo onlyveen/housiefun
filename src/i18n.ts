@@ -65,6 +65,7 @@ const en = {
   quickOnly: "The master has set the chat to ready-made lines only.", react: (e: string) => `Send ${e} to everyone`,
   talkHow: { all: "Typing, ready-made lines and emojis. Rude words are hidden", quick: "Only ready-made lines and emojis", off: "Nobody can chat" }, talk: { all: "On", quick: "Lines only", off: "Off" },
   quick: ["All the best!", "Just one more number!", "Shake the bag well!", "My number never comes 😭", "Slow down, master!", "Call faster!", "Full house is mine! 😎", "Well played! 👏", "Snack break! 🍿", "One more round?"],
+  stickers: "Stickers", noStickers: "Back to lines",
   board: "Leaderboard", next: "Next round", nextWait: "The master can start the next round.",
   nick: (n: number) => NICK[n] ?? (n < 10 ? `Only number ${n}` : n % 10 ? `${Math.floor(n / 10)} and ${n % 10}` : `Blind ${n}`),
   prize: {
@@ -115,6 +116,7 @@ const te: typeof en = {
   quickOnly: "మాస్టర్ రెడీ మాటలు మాత్రమే పంపేలా పెట్టారు.", react: (e) => `అందరికీ ${e} పంపండి`,
   talkHow: { all: "రాయొచ్చు, రెడీ మాటలు, ఎమోజీలు. చెడ్డ మాటలు కనిపించవు", quick: "రెడీ మాటలు, ఎమోజీలు మాత్రమే", off: "ఎవరూ మాట్లాడలేరు" }, talk: { all: "ఆన్", quick: "రెడీ మాటలు", off: "ఆఫ్" },
   quick: ["ఆల్ ది బెస్ట్!", "ఇంకొక్క నంబరే!", "సంచి బాగా కలపండి!", "నా నంబర్ అస్సలు రావట్లేదు 😭", "కొంచెం నెమ్మదిగా, మాస్టర్!", "త్వరగా పిలవండి!", "ఫుల్ హౌస్ నాదే! 😎", "బాగా ఆడారు! 👏", "స్నాక్స్ బ్రేక్! 🍿", "ఇంకో రౌండ్ ఆడదామా?"],
+  stickers: "స్టిక్కర్లు", noStickers: "మాటలకి వెళ్ళండి",
   board: "ఎవరి దగ్గర ఎన్ని", next: "తర్వాతి రౌండ్", nextWait: "మాస్టర్ తర్వాతి రౌండ్ మొదలుపెడతారు.",
   nick: teluguNumber,
   prize: {

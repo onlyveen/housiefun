@@ -6,6 +6,7 @@ import { Tickets } from "./Tickets";
 import { Play } from "./Play";
 import { Chat, ChatButton, line } from "./Chat";
 import { AVATARS } from "./fun";
+import { Sticker } from "./Stickers";
 import { Coin, LangSwitch, Wallet } from "./Coin";
 
 type Banner = { id: number; kind: "win" | "close" | "bogey" | "tell"; title: string; text?: string };
@@ -110,7 +111,7 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
       )}
       {host && tab === "tickets" ? <Tickets s={s} me={me} send={send} /> : <Play s={s} me={me} host={host} send={send} toTickets={() => setTab("tickets")} />}
       {talking && s.talk !== "off" && <Chat s={s} me={me} list={chat} send={send} close={() => setTalking(false)} />}
-      {peek && !talking && s.talk !== "off" && <button key={peek.id} className="peek" onClick={() => { setTalking(true); setUnread(0); setPeek(null); }}><span aria-hidden>{AVATARS[peek.av]}</span><span><b>{peek.name}</b> {line(peek)}</span></button>}
+      {peek && !talking && s.talk !== "off" && <button key={peek.id} className="peek" onClick={() => { setTalking(true); setUnread(0); setPeek(null); }}><span aria-hidden>{AVATARS[peek.av]}</span><span><b>{peek.name}</b> {peek.s === undefined && line(peek)}</span>{peek.s !== undefined && <Sticker i={peek.s} />}</button>}
       <Floats list={floats} />
       <div aria-live="assertive">
         {banner && (
