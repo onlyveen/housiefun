@@ -105,7 +105,6 @@ const clean = (text, max) => String(text ?? "").replace(/[\u0000-\u001f\u200b\u2
   .replace(/\S+/g, (w) => (rude(w) ? HIDE : w));
 const REACTIONS = ["😂", "👏", "😭", "🔥", "🎉", "😱", "🙏", "❤️"];
 const QUICK = 10;
-const STICKERS = 60; // room for more in src/Stickers.tsx without touching the server
 
 const cost = (r, n) => Math.floor(n / 2) * r.price2 + (n % 2) * r.price1;
 // Ticket coins go to the master's wallet, and the master funds the pot from it.
@@ -287,7 +286,6 @@ export class Room extends DurableObject {
       }
       const c = { id: uid(), pid: id, name: p.name, av: p.av };
       if (Number.isInteger(m.q) && m.q >= 0 && m.q < QUICK) c.q = m.q;
-      else if (Number.isInteger(m.s) && m.s >= 0 && m.s < STICKERS) c.s = m.s;
       else if (m.g) {
         // Only the GIF's id is kept. Its link goes to the phones in the room and is never stored.
         if (!/^\w{6,40}$/.test(m.g) || !/^https:\/\/media\d*\.giphy\.com\/media\/[^\s"'<>]{1,400}$/.test(m.url)) return;

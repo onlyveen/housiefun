@@ -3,7 +3,7 @@ import { tr } from "./i18n";
 import type { Msg } from "./net";
 
 // GIPHY rules this follows: calls go straight from the phone, nothing is proxied, saved or reordered,
-// GIFs are not mixed with our own stickers, and "Powered By GIPHY" shows wherever they appear.
+// and "Powered By GIPHY" shows wherever they appear.
 const KEY: string = import.meta.env.VITE_GIPHY_KEY ?? "";
 export const hasGifs = KEY !== "";
 export type Gif = { id: string; url: string; thumb: string; title: string; w: number; h: number };

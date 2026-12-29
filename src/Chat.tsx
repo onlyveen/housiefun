@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { AVATARS } from "./fun";
 import { tr } from "./i18n";
 import type { Msg, State } from "./net";
-import { Sticker, STICKERS } from "./Stickers";
 import { GifPicker, GifView, hasGifs } from "./Gifs";
 
 type Send = (m: { t: string; [k: string]: unknown }) => void;
 export const REACTIONS = ["😂", "👏", "😭", "🔥", "🎉", "😱", "🙏", "❤️"];
-export const line = (c: Msg) => c.g ? "GIF" : (c.s !== undefined ? STICKERS[c.s]?.te ?? "" : c.q === undefined ? c.text ?? "" : tr().quick[c.q] ?? "");
+export const line = (c: Msg) => c.g ? "GIF" : (c.q === undefined ? c.text ?? "" : tr().quick[c.q] ?? "");
 
 export function ChatButton({ unread, open }: { unread: number; open: () => void }) {
   return (
@@ -21,7 +20,7 @@ export function ChatButton({ unread, open }: { unread: number; open: () => void 
 export function Chat({ s, me, list, send, close }: { s: State; me: string; list: Msg[]; send: Send; close: () => void }) {
   const t = tr(), host = s.host === me, typing = s.talk === "all";
   const [text, setText] = useState("");
-  const [picking, setPicking] = useState<"" | "s" | "g">("");
+  const [picking, setPicking] = useState(false);
   const box = useRef<HTMLDialogElement>(null), feed = useRef<HTMLUListElement>(null);
   useEffect(() => {
     const d = box.current!, vv = window.visualViewport;
@@ -41,21 +40,19 @@ export function Chat({ s, me, list, send, close }: { s: State; me: string; list:
         <ul ref={feed} aria-live="polite">
           {!list.length && <li className="empty">{t.chatEmpty}</li>}
           {list.map((c) => (
-            <li key={c.id} className={`${c.pid === me ? "mine" : ""}${c.s !== undefined || c.g ? " big" : ""}`}>
+            <li key={c.id} className={`${c.pid === me ? "mine" : ""}${c.g ? " big" : ""}`}>
               <span className="face" aria-hidden>{AVATARS[c.av]}</span>
-              <div><small>{c.pid === me ? t.you : c.name}</small>{c.s !== undefined ? <Sticker i={c.s} /> : c.g ? <GifView id={c.g} all={list} /> : <p>{line(c)}</p>}</div>
+              <div><small>{c.pid === me ? t.you : c.name}</small>{c.g ? <GifView id={c.g} all={list} /> : <p>{line(c)}</p>}</div>
               {host && <button aria-label={`${t.remove}: ${line(c)}`} onClick={() => send({ t: "unsay", id: c.id })}>×</button>}
             </li>
           ))}
         </ul>
         <div className="reacts">{REACTIONS.map((e) => <button key={e} aria-label={t.react(e)} onClick={() => send({ t: "react", e })}>{e}</button>)}</div>
-        {picking === "g" && typing && <GifPicker pick={(g) => { send({ t: "say", g: g.id, url: g.url }); setPicking(""); }} />}
-        {picking === "s" && <div className="picker">{STICKERS.map((_, i) => <button key={i} onClick={() => { send({ t: "say", s: i }); setPicking(""); }}><Sticker i={i} /></button>)}</div>}
-        <div className="quick">{picking && <button className="chip" onClick={() => setPicking("")}>{t.noStickers}</button>}
-          <button className="chip pick" aria-pressed={picking === "s"} onClick={() => setPicking("s")}>{t.stickers}</button>
-          {hasGifs && typing && <button className="chip pick" aria-pressed={picking === "g"} onClick={() => setPicking("g")}>GIF</button>}
+        {picking && typing && <GifPicker pick={(g) => { send({ t: "say", g: g.id, url: g.url }); setPicking(false); }} />}
+        <div className="quick">{picking && <button className="chip" onClick={() => setPicking(false)}>{t.toLines}</button>}
+          {hasGifs && typing && <button className="chip pick" aria-pressed={picking} onClick={() => setPicking(true)}>GIF</button>}
           {!picking && t.quick.map((q, i) => <button key={i} className="chip" onClick={() => send({ t: "say", q: i })}>{q}</button>)}</div>
-        {typing && picking !== "g" ? (
+        {typing && !picking ? (
           <form onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; send({ t: "say", text }); setText(""); }}>
             <input value={text} maxLength={80} placeholder={t.typeHere} aria-label={t.typeHere} enterKeyHint="send" autoComplete="off" onChange={(e) => setText(e.target.value)} />
             <button className="btn" disabled={!text.trim()}>{t.send}</button>

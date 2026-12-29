@@ -13,7 +13,7 @@ export type State = {
   price1: number; price2: number; strict: boolean; talk?: "all" | "quick" | "off"; sales?: number; fund?: number; fundMax?: number; fundSet?: boolean; pot: number; carry: number; left: number; prizes: Prize[]; players: Player[];
   tickets: Ticket[]; marks: Record<string, number[]>; out: string[]; hist: Note[];
 };
-export type Msg = { id: string; pid: string; name: string; av: number; q?: number; s?: number; g?: string; url?: string; text?: string };
+export type Msg = { id: string; pid: string; name: string; av: number; q?: number; g?: string; url?: string; text?: string };
 export type Ev =
   | { k: "msg"; c: Msg } | { k: "react"; e: string; name: string }
   | { k: "call"; n: number } | { k: "start" } | { k: "tell"; msg: string }
