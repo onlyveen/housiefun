@@ -1,7 +1,8 @@
+@font-face { font-family: "Baloo Tammudu 2 Variable"; font-display: swap; font-weight: 400 800; src: url("@fontsource-variable/baloo-tammudu-2/files/baloo-tammudu-2-telugu-wght-normal.woff2") format("woff2-variations"); unicode-range: U+C00-C7F, U+200B-200D, U+25CC; }
 :root { --ink: #1d1b4c; --cloth: #ffc02e; --cream: #fff6e3; --rasp: #d81e5b; --leaf: #00796d; --soft: #5a567f; color-scheme: only light; }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html { background: var(--cloth); }
-body { font: 500 17px/1.35 "Baloo 2 Variable", system-ui, sans-serif; color: var(--ink); min-height: 100dvh; overflow-x: hidden;
+body { font: 500 17px/1.35 "Baloo 2 Variable", "Baloo Tammudu 2 Variable", system-ui, sans-serif; color: var(--ink); min-height: 100dvh; overflow-x: hidden;
   background: repeating-linear-gradient(0deg, #ffffff2e 0 22px, transparent 22px 44px), repeating-linear-gradient(90deg, #ffffff2e 0 22px, transparent 22px 44px), var(--cloth); }
 button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
@@ -55,7 +56,7 @@ label { font-weight: 700; }
 #code { text-transform: uppercase; letter-spacing: .18em; }
 
 .room { max-width: 640px; margin: auto; padding: env(safe-area-inset-top) 12px 0; }
-.room > header { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 4px 10px; padding: 6px 0; }
+.room > header { display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 4px 6px; padding: 6px 0; }
 .code { font-size: 22px; font-weight: 800; letter-spacing: .14em; }
 .offline { background: var(--ink); color: #fff; text-align: center; border-radius: 10px; padding: 6px; font-weight: 600; margin-bottom: 8px; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; background: #1d1b4c; border-radius: 16px; padding: 5px; margin-bottom: 12px; }
@@ -173,3 +174,15 @@ dialog::backdrop { background: #1d1b4c99; }
 .wallet ul { width: 100%; max-height: 42dvh; overflow-y: auto; text-align: left; }
 .wallet p small { max-width: 32ch; }
 .balance { font-size: 44px; line-height: 1.1; }
+
+.voice { display: grid; place-items: center; width: 44px; padding: 0; }
+.room > header .chip { padding-inline: 11px; } .room > header .voice { padding: 0; }
+.home { position: relative; }
+.home > .lang { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 14px; padding-inline: 18px; }
+/* Telugu letters stack above and below the line, so they need more room and slightly smaller type. */
+:lang(te) body, :lang(te) small { line-height: 1.45; }
+:lang(te) h2, :lang(te) b, :lang(te) .nick { line-height: 1.4; }
+:lang(te) .claims b { font-size: 15.5px; } :lang(te) .claims button { padding-inline: 7px; }
+:lang(te) .btn { font-size: 17px; }
+:lang(te) .auto button { min-width: 38px; font-size: 15px; }
+:lang(te) .recent { margin-top: 0; }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PRIZE, coins, nick, say, sfx, wakeAudio } from "./fun";
+import { say, sayNumber, sfx, wakeAudio } from "./fun";
+import { tr } from "./i18n";
 import { useRoom, load, save, type Ev } from "./net";
 import { Tickets } from "./Tickets";
 import { Play } from "./Play";
-import { Coin, Wallet } from "./Coin";
+import { Coin, LangSwitch, Wallet } from "./Coin";
 
 type Banner = { id: number; kind: "win" | "close" | "bogey" | "tell"; title: string; text?: string };
 
@@ -16,21 +17,21 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
   const mine = useRef("");
 
   const onEvent = useCallback((e: Ev) => {
+    const t = tr();
     if (e.k === "call") {
       sfx.pop();
-      if (speak.current) say(`${nick(e.n)}. ${e.n > 9 ? `${[...String(e.n)].join(" ")}. ` : ""}${e.n}`);
+      if (speak.current) sayNumber(e.n);
     } else if (e.k === "start") { setTab("play"); sfx.win(); }
     else if (e.k === "win") {
       sfx.win();
-      const who = e.pid === mine.current ? "You" : e.name;
-      setBanner({ id: Date.now(), kind: "win", title: `${who} won ${PRIZE[e.prize].name}!`, text: e.amt ? coins(e.amt) : undefined });
-      if (speak.current) say(`${e.name} wins ${PRIZE[e.prize].name}!`);
+      setBanner({ id: Date.now(), kind: "win", title: e.pid === mine.current ? t.youWon(t.prize[e.prize].name) : t.won(e.name, t.prize[e.prize].name), text: e.amt ? t.coins(e.amt) : undefined });
+      if (speak.current) say(t.won(e.name, t.prize[e.prize].name));
     } else if (e.k === "close") {
-      setBanner({ id: Date.now(), kind: "close", title: `${e.name} won ${PRIZE[e.prize].name}!`, text: `${e.by < 0.05 ? "A hair" : `${e.by.toFixed(1)} seconds`} faster than ${e.other}` });
+      setBanner({ id: Date.now(), kind: "close", title: t.won(e.name, t.prize[e.prize].name), text: t.faster(e.by, e.other) });
     } else if (e.k === "bogey") {
       sfx.oops();
-      setBanner({ id: Date.now(), kind: "bogey", title: "Bogey!", text: `${e.name} called ${PRIZE[e.prize].name} too soon${e.out ? ". That ticket is out" : ""}` });
-    } else setBanner({ id: Date.now(), kind: "tell", title: e.msg });
+      setBanner({ id: Date.now(), kind: "bogey", title: t.bogey, text: t.bogeyText(e.name, t.prize[e.prize].name, e.out) });
+    } else setBanner({ id: Date.now(), kind: "tell", title: t.server(e.msg) });
   }, []);
 
   const { state: s, me, link, send } = useRoom(code, name, av, onEvent);
@@ -39,14 +40,14 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
   speak.current = voice ?? host; // the master's phone calls out by default, so a room full of phones doesn't echo
 
   useEffect(() => {
-    if (link === "nope") leave(`There is no room called ${code}. Check the code`);
-    if (link === "kicked") leave("The master removed you from the room");
-    if (link === "full") leave("That room is full");
+    if (link === "nope") leave(tr().noRoom(code));
+    if (link === "kicked") leave(tr().kicked);
+    if (link === "full") leave(tr().full);
   }, [link, code, leave]);
   useEffect(() => {
     if (!banner) return;
-    const t = setTimeout(() => setBanner(null), banner.kind === "win" || banner.kind === "close" ? 4200 : 3000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setBanner(null), banner.kind === "win" || banner.kind === "close" ? 4200 : 3000);
+    return () => clearTimeout(timer);
   }, [banner]);
   useEffect(() => {
     let lock: { release(): Promise<void> } | null = null, dead = false;
@@ -57,25 +58,30 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
     return () => { dead = true; void lock?.release().catch(() => {}); document.removeEventListener("visibilitychange", get); removeEventListener("pointerdown", wakeAudio); };
   }, []);
 
-  if (!s || !me) return <main className="wait"><i className="token big spin">{code[0]}</i><p>Joining {code}…</p><button className="link" onClick={() => leave()}>Go back</button></main>;
+  const t = tr();
+  if (!s || !me) return <main className="wait"><i className="token big spin">{code[0]}</i><p>{t.joining(code)}</p><button className="link" onClick={() => leave()}>{t.back}</button></main>;
 
   const mineNow = s.players.find((p) => p.id === me)?.coins ?? 0;
   return (
     <div className="room">
       {wallet && <Wallet coins={mineNow} hist={s.hist ?? []} close={() => setWallet(false)} />}
       <header>
-        <button className="link" onClick={() => leave()}>Leave</button>
+        <button className="link" onClick={() => leave()}>{t.leave}</button>
         <strong className="code">{code}</strong>
-        <button className="link" aria-pressed={speak.current} onClick={() => { const v = !speak.current; setVoice(v); save("voice", v); if (v) say("Voice on"); else speechSynthesis?.cancel(); }}>
-          {speak.current ? "Voice on" : "Voice off"}
+        <LangSwitch short />
+        <button className="chip voice" aria-label={speak.current ? t.voiceOn : t.voiceOff} onClick={() => { const v = !speak.current; setVoice(v); save("voice", v); if (v) say(t.voiceOn); else speechSynthesis?.cancel(); }}>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+            {speak.current ? <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
+          </svg>
         </button>
-        <button className="chip purse" aria-label={`Wallet, ${coins(mineNow)}`} onClick={() => setWallet(true)}><Coin n={mineNow} /></button>
+        <button className="chip purse" aria-label={`${t.wallet}, ${t.coins(mineNow)}`} onClick={() => setWallet(true)}><Coin n={mineNow} /></button>
       </header>
-      {link !== "open" && <p className="offline" role="status">Reconnecting…</p>}
+      {link !== "open" && <p className="offline" role="status">{t.reconnecting}</p>}
       {host && (
         <nav className="tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "tickets"} onClick={() => setTab("tickets")}>Tickets</button>
-          <button role="tab" aria-selected={tab === "play"} onClick={() => setTab("play")}>Play</button>
+          <button role="tab" aria-selected={tab === "tickets"} onClick={() => setTab("tickets")}>{t.tickets}</button>
+          <button role="tab" aria-selected={tab === "play"} onClick={() => setTab("play")}>{t.play}</button>
         </nav>
       )}
       {host && tab === "tickets" ? <Tickets s={s} me={me} send={send} /> : <Play s={s} me={me} host={host} send={send} toTickets={() => setTab("tickets")} />}

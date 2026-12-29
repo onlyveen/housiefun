@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { AVATARS, wakeAudio } from "./fun";
+import { LangSwitch } from "./Coin";
+import { tr, useLang } from "./i18n";
 import { createRoom, load, save } from "./net";
 import { Room } from "./Room";
 
@@ -7,6 +9,8 @@ type Prompt = Event & { prompt: () => void };
 const codeFromUrl = () => (new URLSearchParams(location.search).get("r") ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
 
 export function App() {
+  useLang(); // redraws every screen when the language changes
+  const t = tr();
   const [name, setName] = useState(() => load("name", ""));
   const [av, setAv] = useState(() => load("av", Math.floor(Math.random() * AVATARS.length)));
   const [code, setCode] = useState(codeFromUrl);
@@ -34,47 +38,48 @@ export function App() {
     history.replaceState(null, "", "/");
     setRoom(""); setCode(""); setErr(msg);
   };
-  const named = () => { if (name.trim()) return true; setErr("Type your name first"); document.getElementById("name")?.focus(); return false; };
+  const named = () => { if (name.trim()) return true; setErr(t.needName); document.getElementById("name")?.focus(); return false; };
   const start = async () => {
     wakeAudio();
     if (!named()) return;
     setBusy(true);
-    try { enter(await createRoom()); } catch { setErr("Could not start a room. Check your internet and try again"); }
+    try { enter(await createRoom()); } catch { setErr(t.noStart); }
     setBusy(false);
   };
   const join = (e: React.FormEvent) => {
     e.preventDefault(); wakeAudio();
     if (!named()) return;
-    if (code.length !== 4) return setErr("The room code has 4 letters");
+    if (code.length !== 4) return setErr(t.needCode);
     enter(code);
   };
 
-  if (room) return <Room code={room} name={name.trim() || "Player"} av={av} leave={leave} />;
+  if (room) return <Room code={room} name={name.trim() || t.player} av={av} leave={leave} />;
 
   return (
     <main className="home">
+      <LangSwitch />
       <h1 className="logo" aria-label="Housie Fun">
         <span aria-hidden>{[..."HOUSIE"].map((c, i) => <i key={i} className="token">{c}</i>)}</span>
         <span aria-hidden>{[..."FUN"].map((c, i) => <i key={i} className="token alt">{c}</i>)}</span>
       </h1>
       <section className="paper">
-        <label htmlFor="name">Your name</label>
+        <label htmlFor="name">{t.name}</label>
         <input id="name" value={name} maxLength={16} autoComplete="given-name" onChange={(e) => setName(e.target.value)} />
-        <div className="avatars" role="radiogroup" aria-label="Pick your picture">
-          {AVATARS.map((a, i) => <button key={a} type="button" role="radio" aria-checked={av === i} aria-label={`Picture ${i + 1}`} onClick={() => setAv(i)}>{a}</button>)}
+        <div className="avatars" role="radiogroup" aria-label={t.pickPicture}>
+          {AVATARS.map((a, i) => <button key={a} type="button" role="radio" aria-checked={av === i} aria-label={t.picture(i + 1)} onClick={() => setAv(i)}>{a}</button>)}
         </div>
         {err && <p className="err" role="alert">{err}</p>}
         <form onSubmit={join} className="join">
-          <label htmlFor="code">Room code</label>
+          <label htmlFor="code">{t.roomCode}</label>
           <div>
             <input id="code" value={code} autoCapitalize="characters" autoComplete="off" spellCheck={false}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))} />
-            <button className={invited ? "btn" : "btn quiet"}>Join room</button>
+            <button className={invited ? "btn" : "btn quiet"}>{t.join}</button>
           </div>
         </form>
-        <button className={invited ? "btn quiet wide" : "btn wide"} onClick={start} disabled={busy}>{busy ? "Setting the table…" : "Start a new room"}</button>
+        <button className={invited ? "btn quiet wide" : "btn wide"} onClick={start} disabled={busy}>{busy ? t.starting : t.start}</button>
       </section>
-      {install && <button className="link" onClick={() => { install.prompt(); setInstall(null); }}>Add Housie Fun to your home screen</button>}
+      {install && <button className="link" onClick={() => { install.prompt(); setInstall(null); }}>{t.install}</button>}
     </main>
   );
 }

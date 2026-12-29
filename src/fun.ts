@@ -1,26 +1,6 @@
-import type { Key } from "./net";
-
+import { getLang, teluguNumber, teluguSound, tr } from "./i18n";
 export const AVATARS = ["🦚", "🐯", "🐘", "🥭", "🦜", "🐒", "🌶️", "🪁", "🛺", "🥥", "🐢", "🌻"];
-export const PRIZE: Record<Key, { name: string; short: string; how: string }> = {
-  j5: { name: "Jaldi 5", short: "Jaldi 5", how: "Any 5 numbers" },
-  top: { name: "Top line", short: "Top", how: "All 5 in row 1" },
-  mid: { name: "Middle line", short: "Middle", how: "All 5 in row 2" },
-  bot: { name: "Bottom line", short: "Bottom", how: "All 5 in row 3" },
-  cor: { name: "Four corners", short: "Corners", how: "First and last of rows 1 and 3" },
-  full: { name: "Full house", short: "Full", how: "All 15 numbers" },
-};
-export const coins = (n: number) => `${n} coin${n === 1 ? "" : "s"}`;
 export const cost = (s: { price1: number; price2: number }, n: number) => Math.floor(n / 2) * s.price2 + (n % 2) * s.price1;
-
-const NICK: Record<number, string> = {
-  1: "Number one, top of the house", 2: "One little duck", 3: "Cup of tea", 4: "Knock at the door", 5: "Man alive", 7: "Lucky seven",
-  8: "One fat lady", 9: "Doctor's orders", 10: "A perfect ten", 11: "Legs eleven", 13: "Unlucky for some", 16: "Sweet sixteen",
-  18: "Time to vote", 21: "Key of the door", 22: "Two little ducks", 25: "Silver jubilee", 26: "Republic Day", 27: "Gateway to heaven",
-  36: "Three dozen", 44: "All the fours", 45: "Halfway there", 47: "Year of freedom", 50: "Half century", 55: "All the fives", 57: "Heinz varieties",
-  60: "Time to retire", 65: "Old age pension", 66: "Clickety click", 69: "Either way up", 75: "Diamond jubilee", 76: "Trombones",
-  77: "Two hockey sticks", 80: "Gandhi's breakfast", 88: "Two fat ladies", 89: "Nearly there", 90: "Top of the shop",
-};
-export const nick = (n: number) => NICK[n] ?? (n < 10 ? `Only number ${n}` : n % 10 ? `${Math.floor(n / 10)} and ${n % 10}` : `Blind ${n}`);
 
 let ac: AudioContext | null = null;
 export function wakeAudio() {
@@ -45,21 +25,38 @@ export const sfx = {
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.24)); },
   oops() { tone(220, 0, 0.2, "sawtooth", 0.06); tone(150, 0.17, 0.32, "sawtooth", 0.06); },
 };
+const speakOne = (text: string, l: string, voice?: SpeechSynthesisVoice) => {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = l; u.rate = 0.92;
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+};
+const teluguVoice = () => speechSynthesis.getVoices().find((v) => /^te\b|^te[-_]/i.test(v.lang));
+
 export function say(text: string) {
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-IN"; u.rate = 0.92;
-    speechSynthesis.speak(u);
+    const v = getLang() === "te" ? teluguVoice() : undefined;
+    speakOne(text, v ? "te-IN" : "en-IN", v);
+  } catch { /* no speech */ }
+}
+// Telugu says the number in Telugu, then in English, so everyone in the room can follow.
+export function sayNumber(n: number) {
+  if (getLang() === "en") return say(`${tr().nick(n)}. ${n > 9 ? `${[...String(n)].join(" ")}. ` : ""}${n}`);
+  try {
+    speechSynthesis.cancel();
+    const v = teluguVoice();
+    speakOne(v ? teluguNumber(n) : teluguSound(n), v ? "te-IN" : "en-IN", v);
+    speakOne(String(n), "en-IN");
   } catch { /* no speech */ }
 }
 
 export const PENS = [
-  { id: "blue", label: "Blue pen", c: "#1B3FD1", fat: false },
-  { id: "red", label: "Red pen", c: "#D3162B", fat: false },
-  { id: "pink", label: "Pink marker", c: "#FF3D8B", fat: true },
-  { id: "green", label: "Green marker", c: "#19C37D", fat: true },
-  { id: "orange", label: "Orange marker", c: "#FF7A1A", fat: true },
+  { id: "blue", c: "#1B3FD1", fat: false },
+  { id: "red", c: "#D3162B", fat: false },
+  { id: "pink", c: "#FF3D8B", fat: true },
+  { id: "green", c: "#19C37D", fat: true },
+  { id: "orange", c: "#FF7A1A", fat: true },
 ];
 
 // A slightly different hand-drawn stroke for every number, stable across renders.

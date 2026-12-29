@@ -1,20 +1,20 @@
 import { useEffect, useRef } from "react";
-import { PRIZE } from "./fun";
+import { setLang, tr, useLang } from "./i18n";
 import type { Key, Note } from "./net";
 
-export const Coin = ({ n, sign }: { n: number; sign?: boolean }) => <span className="coin">{sign && n > 0 ? "+" : ""}{String(n).replace("-", "−")}<span className="sr"> coins</span></span>;
+export const Coin = ({ n, sign }: { n: number; sign?: boolean }) => <span className="coin">{sign && n > 0 ? "+" : ""}{String(n).replace("-", "−")}<span className="sr"> {tr().coinWord}</span></span>;
 
 export function Stepper({ n, who, less, more, set }: { n: number; who: string; less: boolean; more: boolean; set: (n: number) => void }) {
   return (
     <span className="step">
-      <button aria-label={`One ticket less for ${who}`} disabled={!less} onClick={() => set(n - 1)}>−</button>
-      <output aria-label={`${who} tickets`}>{n}</output>
-      <button aria-label={`One ticket more for ${who}`} disabled={!more} onClick={() => set(n + 1)}>+</button>
+      <button aria-label={tr().less(who)} disabled={!less} onClick={() => set(n - 1)}>−</button>
+      <output aria-label={tr().count(who)}>{n}</output>
+      <button aria-label={tr().more(who)} disabled={!more} onClick={() => set(n + 1)}>+</button>
     </span>
   );
 }
 
-const label = (h: Note) => h.what === "top" ? "From the master" : h.what.startsWith("buy") ? `${h.what.slice(3)} ticket${h.what === "buy1" ? "" : "s"}` : `Won ${PRIZE[h.what as Key]?.name ?? "a prize"}`;
+const label = (h: Note) => h.what === "top" ? tr().fromMaster : h.what.startsWith("buy") ? tr().nTickets(+h.what.slice(3)) : tr().wonPrize(tr().prize[h.what as Key]?.name ?? "");
 
 export function Wallet({ coins, hist, close }: { coins: number; hist: Note[]; close: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
@@ -22,13 +22,18 @@ export function Wallet({ coins, hist, close }: { coins: number; hist: Note[]; cl
   return (
     <dialog ref={box} onClose={close} onClick={(e) => { if (e.target === box.current) close(); }}>
       <div className="sheet wallet">
-        <h2>Your wallet</h2>
+        <h2>{tr().wallet}</h2>
         <b className="balance"><Coin n={coins} /></b>
-        {hist.length ? <ul>{[...hist].reverse().map((h, i) => <li key={i}><span><b>{label(h)}</b><small>Round {h.r}</small></span><b className={h.n < 0 ? "" : "plus"}><Coin n={h.n} sign /></b></li>)}</ul>
-          : <p>You start with 50 coins. Tickets and prizes will show up here.</p>}
-        <p><small>Coins are just for this room. They can't be bought or cashed out.</small></p>
-        <button className="btn quiet wide" onClick={close}>Close</button>
+        {hist.length ? <ul>{[...hist].reverse().map((h, i) => <li key={i}><span><b>{label(h)}</b><small>{tr().round(h.r)}</small></span><b className={h.n < 0 ? "" : "plus"}><Coin n={h.n} sign /></b></li>)}</ul>
+          : <p>{tr().walletEmpty}</p>}
+        <p><small>{tr().walletNote}</small></p>
+        <button className="btn quiet wide" onClick={close}>{tr().close}</button>
       </div>
     </dialog>
   );
+}
+
+export function LangSwitch({ short }: { short?: boolean }) {
+  const lang = useLang();
+  return <button className="chip lang" lang={lang === "te" ? "en" : "te"} aria-label={lang === "te" ? "Switch to English" : "తెలుగులోకి మార్చండి"} onClick={() => setLang(lang === "te" ? "en" : "te")}>{lang === "te" ? (short ? "EN" : "English") : short ? "తె" : "తెలుగు"}</button>;
 }
