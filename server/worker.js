@@ -267,7 +267,7 @@ export class Room extends DurableObject {
 
     if (m.t === "say" || m.t === "react") {
       const talk = r.talk ?? "all", now = Date.now();
-      if (talk === "off" || (talk === "quick" && typeof m.text === "string")) return;
+      if (talk === "off" || (talk === "quick" && (typeof m.text === "string" || m.g))) return;
       const recent = ((this.spoke ??= {})[id] ?? []).filter((t) => now - t < 10000);
       if (recent.length >= 10) return tell("Slow down a little, then try again");
       this.spoke[id] = [...recent, now];
@@ -278,9 +278,13 @@ export class Room extends DurableObject {
       const c = { id: uid(), pid: id, name: p.name, av: p.av };
       if (Number.isInteger(m.q) && m.q >= 0 && m.q < QUICK) c.q = m.q;
       else if (Number.isInteger(m.s) && m.s >= 0 && m.s < STICKERS) c.s = m.s;
-      else if (!(c.text = clean(m.text, 80))) return;
+      else if (m.g) {
+        // Only the GIF's id is kept. Its link goes to the phones in the room and is never stored.
+        if (!/^\w{6,40}$/.test(m.g) || !/^https:\/\/media\d*\.giphy\.com\/media\/[^\s"'<>]{1,400}$/.test(m.url)) return;
+        c.g = m.g;
+      } else if (!(c.text = clean(m.text, 80))) return;
       r.chat = [...(r.chat ?? []), c].slice(-40);
-      this.all({ t: "msg", c });
+      this.all({ t: "msg", c: c.g ? { ...c, url: m.url } : c });
       return this.ctx.storage.put("r", r);
     }
 
