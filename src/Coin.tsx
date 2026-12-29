@@ -14,7 +14,7 @@ export function Stepper({ n, who, less, more, set }: { n: number; who: string; l
   );
 }
 
-const label = (h: Note) => h.what === "top" ? tr().fromMaster : h.what.startsWith("buy") ? tr().nTickets(+h.what.slice(3)) : tr().wonPrize(tr().prize[h.what as Key]?.name ?? "");
+const label = (h: Note) => h.what === "top" ? tr().fromMaster : h.what === "sales" ? tr().sales : h.what === "fund" ? tr().funded : h.what.startsWith("buy") ? tr().nTickets(+h.what.slice(3)) : tr().wonPrize(tr().prize[h.what as Key]?.name ?? "");
 
 export function Wallet({ coins, hist, close }: { coins: number; hist: Note[]; close: () => void }) {
   const box = useRef<HTMLDialogElement>(null);

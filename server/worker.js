@@ -108,12 +108,22 @@ const QUICK = 10;
 const STICKERS = 60; // room for more in src/Stickers.tsx without touching the server
 
 const cost = (r, n) => Math.floor(n / 2) * r.price2 + (n % 2) * r.price1;
-// The pot follows ticket sales in the lobby and is fixed once coins are taken at the start.
-const potOf = (r) => r.phase === "lobby"
-  ? r.carry + Object.values(r.players).reduce((s, p) => s + cost(r, p.tickets.length), 0)
-  : r.pot;
-const balance = (r, p) => p.coins - (r.phase === "lobby" ? cost(r, p.tickets.length) : 0);
-const afford = (r, p, n) => { while (n > 0 && cost(r, n) > p.coins) n--; return n; };
+// Ticket coins go to the master's wallet, and the master funds the pot from it.
+// Until the master types an amount, the pot gets exactly what the tickets brought in.
+const salesOf = (r, skip) => Object.entries(r.players).reduce((s, [id, p]) => s + (id === skip ? 0 : cost(r, p.tickets.length)), 0);
+const mostFund = (r) => (r.players[r.host]?.coins ?? 0) + salesOf(r, r.host);
+const fundOf = (r) => Math.min(r.fund ?? salesOf(r), mostFund(r));
+const potOf = (r) => (r.phase === "lobby" ? r.carry + fundOf(r) : r.pot);
+const balance = (r, id) => {
+  const p = r.players[id];
+  if (r.phase !== "lobby") return p.coins;
+  return id === r.host ? mostFund(r) - fundOf(r) : p.coins - cost(r, p.tickets.length);
+};
+const afford = (r, p, n) => {
+  const purse = p === r.players[r.host] ? mostFund(r) : p.coins;
+  while (n > 0 && cost(r, n) > purse) n--;
+  return n;
+};
 const paidOut = (r) => KEYS.reduce((s, k) => s + r.prizes[k].won.reduce((a, w) => a + (w.amt ?? 0), 0), 0);
 const isNew = (p) => !p.hist.some((h) => h.what.startsWith("buy"));
 const note = (r, p, what, n) => { p.hist.push({ r: r.round, what, n }); if (p.hist.length > 40) p.hist.shift(); };
@@ -198,9 +208,9 @@ export class Room extends DurableObject {
     const online = new Set(live.map((w) => w.deserializeAttachment()));
     const base = {
       code: r.code, host: r.host, phase: r.phase, round: r.round, called: r.called, auto: r.auto,
-      price1: r.price1, price2: r.price2, strict: r.strict, talk: r.talk ?? "all", pot, carry: r.carry, left: pot - paidOut(r),
+      price1: r.price1, price2: r.price2, sales: salesOf(r), fund: fundOf(r), fundMax: mostFund(r), fundSet: (r.fund ?? null) !== null, strict: r.strict, talk: r.talk ?? "all", pot, carry: r.carry, left: pot - paidOut(r),
       prizes: KEYS.map((k) => ({ k, on: r.prizes[k].on, fixed: r.prizes[k].amt !== null, amt: out[k], won: r.prizes[k].won })),
-      players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, av: p.av, n: p.tickets.length, coins: balance(r, p), fresh: isNew(p), online: online.has(id) })),
+      players: Object.entries(r.players).map(([id, p]) => ({ id, name: p.name, av: p.av, n: p.tickets.length, coins: balance(r, id), fresh: isNew(p), online: online.has(id) })),
     };
     for (const ws of live) {
       const p = r.players[ws.deserializeAttachment()];
@@ -356,6 +366,7 @@ export class Room extends DurableObject {
           for (const q of Object.values(r.players)) deal(r, q, afford(r, q, q.tickets.length));
         }
         break;
+      case "fund": if (lobby) r.fund = m.n === null ? null : int(m.n, 0, mostFund(r)); break;
       case "top": {
         const q = r.players[m.pid];
         if (!q || q.coins > 99999) return;
@@ -394,10 +405,11 @@ export class Room extends DurableObject {
           for (const w of this.ctx.getWebSockets()) if (w.deserializeAttachment() === m.pid) { this.send(w, { t: "kicked" }); w.serializeAttachment(null); w.close(4001, "removed"); }
         }
         break;
-      case "start":
+      case "start": {
         if (!lobby) return;
         if (Object.values(r.players).filter((q) => q.tickets.length).length < 2) return tell("At least 2 players need tickets to start");
         if (!KEYS.some((k) => r.prizes[k].on)) return;
+        const boss = r.players[r.host], sales = salesOf(r), fund = fundOf(r);
         r.pot = potOf(r); r.carry = 0;
         for (const q of Object.values(r.players)) {
           const n = q.tickets.length;
@@ -405,16 +417,21 @@ export class Room extends DurableObject {
           q.coins -= cost(r, n);
           note(r, q, "buy" + n, -cost(r, n));
         }
+        boss.coins += sales - fund;
+        note(r, boss, "sales", sales);
+        if (fund) note(r, boss, "fund", -fund);
         r.phase = "play"; r.called = []; r.auto = 0;
         r.bag = shuffle(Array.from({ length: 90 }, (_, i) => i + 1));
         this.all({ t: "ev", k: "start" });
         break;
+      }
       case "call": if (r.nextCallOk > Date.now()) return; r.nextCallOk = Date.now() + 700; this.call(); break;
       case "auto": if (r.phase === "play") { r.auto = AUTO.includes(m.s) ? m.s : 0; r.nextAt = Date.now() + 1500; } break;
       case "end": if (r.phase === "play") { r.phase = "over"; r.auto = 0; } break;
       case "again":
         if (r.phase !== "over") return;
         r.carry = r.pot - paidOut(r);
+        r.fund = null;
         r.phase = "lobby"; r.round++; r.called = []; r.bag = []; r.prizes = freshPrizes(r.prizes);
         dealAll(r, 0);
         break;

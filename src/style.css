@@ -263,3 +263,4 @@ dialog::backdrop { background: #1d1b4c99; }
 .picker form { display: flex; gap: 6px; } .picker .btn { font-size: 16px; padding-inline: 13px; } .by { font-size: 13px; text-align: right; }
 .ideas { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; } .picker .ideas .chip { padding: 6px 13px 4px; border-radius: 99px; }
 .found { columns: 2; column-gap: 6px; } .found button { display: block; width: 100%; padding: 0; margin-bottom: 6px; background: #ffd070; overflow: hidden; break-inside: avoid; } .found img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fund li { justify-content: space-between; } .fund li > span { flex: 1; } .fund li > .link { margin-left: auto; }

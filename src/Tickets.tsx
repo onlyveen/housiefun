@@ -29,6 +29,7 @@ export function Tickets({ s, me, send }: { s: State; me: string; send: Send }) {
       else { await navigator.clipboard.writeText(`${text}\n${url}`); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     } catch { /* share sheet closed */ }
   };
+  const sales = s.sales ?? 0, fund = s.fund ?? 0;
   const buyers = s.players.filter((p) => p.n > 0).length;
   const total = s.players.reduce((n, p) => n + p.n, 0);
   const left = s.pot - s.prizes.reduce((a, p) => a + p.amt, 0);
@@ -78,12 +79,24 @@ export function Tickets({ s, me, send }: { s: State; me: string; send: Send }) {
       </section>
 
       <section className="paper">
-        <div className="head"><h2>{t.prizes}</h2><b className="pot">{t.pot} <Coin n={s.pot} /></b></div>
-        {lobby && s.carry > 0 && <p className="note">{t.carry(s.carry)}</p>}
+        <div className="head"><h2>{t.pot}</h2><b className="pot"><Coin n={s.pot} /></b></div>
         <div className="price">
           <label>{t.one} <Num label={t.price(t.one)} value={s.price1} disabled={!lobby} set={(n) => send({ t: "price", p1: n, p2: s.price2 })} /></label>
           <label>{t.two} <Num label={t.price(t.two)} value={s.price2} disabled={!lobby} set={(n) => send({ t: "price", p1: s.price1, p2: n })} /></label>
         </div>
+        {lobby && (
+          <ul className="prizes fund">
+            <li><span><b>{t.sales}</b><small>{t.salesHow}</small></span><b><Coin n={sales} /></b></li>
+            <li><span><b>{t.toPot}</b><small>{fund < sales ? t.potKeep(sales - fund) : fund > sales ? t.potAdd(fund - sales) : t.potSame}</small></span>
+              {s.fundSet && <button className="link" onClick={() => send({ t: "fund", n: null })}>{t.auto}</button>}
+              <Num label={t.toPot} value={fund} set={(n) => send({ t: "fund", n })} /></li>
+            {s.carry > 0 && <li><b>{t.carry}</b><b><Coin n={s.carry} sign /></b></li>}
+          </ul>
+        )}
+      </section>
+
+      <section className="paper">
+        <div className="head"><h2>{t.prizes}</h2></div>
         <ul className="prizes">
           {s.prizes.map((p) => (
             <li key={p.k} className={p.on ? "" : "off"}>
