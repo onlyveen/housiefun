@@ -126,6 +126,9 @@ const afford = (r, p, n) => {
 // The spider prank: a player called VEEN with the spider picture can pick what comes out next.
 // It is always found out. The player reveals it, or the room does after QUIET without activity,
 // and the coins won in cheated rounds go back to everyone else.
+// After more than BOGEYS wrong claims in a round, a player cannot claim until LOCK more numbers are called.
+const BOGEYS = 3, LOCK = 3;
+const locked = (r, p) => (r.phase !== "lobby" && r.bag.length ? Math.max(0, (p.until ?? 0) - r.called.length) : 0);
 const SPIDER = 12, QUIET = 10 * 60e3;
 const isSpider = (p) => p.av === SPIDER && p.name.toLowerCase() === "veen";
 const webbed = (r) => Object.values(r.web ?? {}).some((w) => w.nums.length);
@@ -244,7 +247,7 @@ export class Room extends DurableObject {
     };
     for (const ws of live) {
       const p = r.players[ws.deserializeAttachment()];
-      if (p) this.send(ws, { t: "state", s: { ...base, tickets: p.tickets, marks: p.marks, out: p.out, hist: p.hist, caught: r.caught ?? null, webs: r.web?.[ws.deserializeAttachment()]?.nums.length ?? 0 } });
+      if (p) this.send(ws, { t: "state", s: { ...base, tickets: p.tickets, marks: p.marks, out: p.out, hist: p.hist, lock: locked(r, p), caught: r.caught ?? null, webs: r.web?.[ws.deserializeAttachment()]?.nums.length ?? 0 } });
     }
   }
 
@@ -365,6 +368,8 @@ export class Room extends DurableObject {
         const sent = Array.isArray(m.marks) ? t.id === m.id && m.marks : m.marks?.[t.id];
         if (Array.isArray(sent)) p.marks[t.id] = t.rows.flat().filter((n) => n && sent.includes(n));
       }
+      const lock = locked(r, p);
+      if (lock) return tell("Claims are locked for " + lock + " more");
       const checked = live.map((t) => {
         const nums = needed(m.k, t.rows), want = m.k === "j5" ? 5 : nums.length;
         const hit = nums.filter((n) => r.called.includes(n));
@@ -384,7 +389,10 @@ export class Room extends DurableObject {
       }
       if (best.short > 0) {
         if (r.strict) p.out.push(best.t.id);
-        this.all({ t: "ev", k: "bogey", name: p.name, prize: m.k, out: r.strict });
+        p.bog = (p.bog ?? 0) + 1;
+        const count = p.bog, lock = count > BOGEYS ? LOCK : 0;
+        if (lock) { p.bog = 0; p.until = r.called.length + LOCK; }
+        this.all({ t: "ev", k: "bogey", pid: id, name: p.name, prize: m.k, out: r.strict, lock, last: count === BOGEYS });
       } else if (!best.marked) {
         return tell("Nearly! Mark all the numbers first, then claim");
       } else {
@@ -429,7 +437,7 @@ export class Room extends DurableObject {
         if (this.ctx.getWebSockets().some((w) => w.deserializeAttachment() === m.from)) return tell(from.name + " is still here");
         if (!isNew(to)) return tell(to.name + " is already playing with their own wallet");
         if (lobby) deal(r, to, 0);
-        for (const k of ["coins", "hist", "tickets", "marks", "out"]) to[k] = from[k];
+        for (const k of ["coins", "hist", "tickets", "marks", "out", "bog", "until"]) to[k] = from[k];
         for (const k of KEYS) for (const w of r.prizes[k].won) if (w.pid === m.from) w.pid = m.to;
         if (r.web?.[m.from]) { r.web[m.to] = r.web[m.from]; delete r.web[m.from]; }
         delete r.players[m.from];
@@ -463,6 +471,7 @@ export class Room extends DurableObject {
         r.pot = potOf(r); r.carry = 0;
         for (const q of Object.values(r.players)) {
           const n = q.tickets.length;
+          q.bog = q.until = 0;
           if (!n) continue;
           q.coins -= cost(r, n);
           note(r, q, "buy" + n, -cost(r, n));

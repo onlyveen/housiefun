@@ -241,3 +241,4 @@ dialog::backdrop { background: #1d1b4c99; }
 .caught h2 { margin-top: 36px; color: #a80f3f; font-size: 27px; }
 .webs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30dvh; overflow-y: auto; }
 @keyframes web { from { transform: translateY(-100dvh); } }
+.locknote { max-width: 640px; margin: 0 auto 8px; padding: 0 12px; color: var(--cloth); font-weight: 700; font-size: 15px; text-align: center; }

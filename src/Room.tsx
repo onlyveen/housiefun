@@ -52,7 +52,7 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
       setBanner({ id: Date.now(), kind: "close", title: t.nudge(e.name), text: t.nudgeText });
     } else if (e.k === "bogey") {
       sfx.oops();
-      setBanner({ id: Date.now(), kind: "bogey", title: t.bogey, text: t.bogeyText(e.name, t.prize[e.prize].name, e.out) });
+      setBanner({ id: Date.now(), kind: "bogey", title: t.bogey, text: `${t.bogeyText(e.name, t.prize[e.prize].name, e.out)}${e.lock ? `. ${t.lockedFor(e.lock)}` : e.last && e.pid === mine.current ? `. ${t.lastBogey}` : ""}` });
     } else setBanner({ id: Date.now(), kind: "tell", title: t.server(e.msg) });
   }, []);
 

@@ -56,6 +56,7 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
   const L = tr();
   const mine = s.players.find((p) => p.id === me);
   const name = mine?.name ?? "", n = mine?.n ?? 0, purse = mine?.coins ?? 0;
+  const lock = s.lock ?? 0;
   const next = cost(s, n + 1) - cost(s, n);
   const on = s.prizes.filter((p) => p.on);
 
@@ -123,11 +124,12 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
               </div>
             </div>
           )}
+          {lock > 0 && <p className="locknote" role="status">🔒 {L.lockWait(lock)}</p>}
           <div className="claims">
             {on.map((p) => {
               const shut = p.won.length > 0 && p.won[0].at !== s.called.length;
               return (
-                <button key={p.k} aria-label={L.claimP(L.prize[p.k].name)} disabled={shut || !s.tickets.length} className={p.won.length ? "won" : ""} onClick={() => send({ t: "claim", k: p.k, marks: Object.fromEntries(Object.entries(marks).map(([id, m]) => [id, Object.keys(m).map(Number)])) })}>
+                <button key={p.k} aria-label={L.claimP(L.prize[p.k].name)} disabled={shut || !s.tickets.length || lock > 0} className={p.won.length ? "won" : ""} onClick={() => send({ t: "claim", k: p.k, marks: Object.fromEntries(Object.entries(marks).map(([id, m]) => [id, Object.keys(m).map(Number)])) })}>
                   <b>{L.prize[p.k].short}</b><small>{p.won.length ? p.won.map((w) => w.name).join(", ") : s.pot ? <Coin n={p.amt} /> : L.claim}</small>
                 </button>
               );
