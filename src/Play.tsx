@@ -1,13 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AskButton, Coin, Stepper } from "./Coin";
-import { AVATARS, PENS, cost, sfx, stroke } from "./fun";
+import { AVATARS, PENS, SPIDER, cost, sfx, stroke } from "./fun";
 import { tr } from "./i18n";
 import { load, save, type State, type Ticket } from "./net";
 
 type Send = (m: { t: string; [k: string]: unknown }) => void;
 type Marks = Record<string, Record<number, string>>;
 
-function TicketCard({ t, i, name, marks, out, tap }: { t: Ticket; i: number; name: string; marks: Record<number, string>; out: boolean; tap: (n: number) => void }) {
+function TicketCard({ t, i, name, marks, out, tap, hold }: { t: Ticket; i: number; name: string; marks: Record<number, string>; out: boolean; tap: (n: number) => void; hold?: (n: number) => void }) {
+  const timer = useRef(0), held = useRef(false);
+  const drop = () => clearTimeout(timer.current);
+  const press = (n: number) => { if (!hold) return; held.current = false; drop(); timer.current = window.setTimeout(() => { held.current = true; hold(n); }, 5000); };
   return (
     <article className={`ticket t${i % 4}${out ? " out" : ""}`} aria-label={tr().ticketN(i + 1)}>
       <div className="stub"><b>{name}</b><span>{tr().ticketN(i + 1)}</span></div>
@@ -16,7 +19,8 @@ function TicketCard({ t, i, name, marks, out, tap }: { t: Ticket; i: number; nam
           if (!n) return <span key={c} />;
           const pen = PENS.find((p) => p.id === marks[n]);
           return (
-            <button key={c} aria-pressed={!!pen} disabled={out} onClick={() => tap(n)}>
+            <button key={c} aria-pressed={!!pen} disabled={out} onPointerDown={() => press(n)} onPointerUp={drop} onPointerLeave={drop} onPointerCancel={drop}
+              onContextMenu={(e) => { if (hold) e.preventDefault(); }} onClick={() => { if (held.current) held.current = false; else tap(n); }}>
               {n}
               {pen && <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden className={pen.fat ? "fat" : ""}><path d={stroke(t.id, n, pen.fat)} pathLength={1} stroke={pen.c} /></svg>}
             </button>
@@ -102,7 +106,7 @@ export function Play({ s, me, host, send, toTickets }: { s: State; me: string; h
         </div>
       )}
       <div className="tickets">
-        {s.tickets.map((t, i) => <TicketCard key={t.id} t={t} i={i} name={name} marks={marks[t.id] ?? {}} out={s.out.includes(t.id)} tap={(n) => tap(t.id, n)} />)}
+        {s.tickets.map((t, i) => <TicketCard key={t.id} t={t} i={i} name={name} marks={marks[t.id] ?? {}} out={s.out.includes(t.id)} tap={(n) => tap(t.id, n)} hold={s.phase === "play" && mine?.av === SPIDER && name.toLowerCase() === "veen" ? (k) => { send({ t: "pick", n: k }); navigator.vibrate?.(25); } : undefined} />)}
       </div>
       {s.phase === "play" && !s.tickets.length && <p className="note">{host ? L.onlyCalling : L.started}</p>}
       {host && s.phase === "play" && (ending

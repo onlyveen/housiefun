@@ -232,3 +232,12 @@ dialog::backdrop { background: #1d1b4c99; }
 .ideas { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; } .picker .ideas .chip { padding: 6px 13px 4px; border-radius: 99px; }
 .found { columns: 2; column-gap: 6px; } .found button { display: block; width: 100%; padding: 0; margin-bottom: 6px; background: #ffd070; overflow: hidden; break-inside: avoid; } .found img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fund li { justify-content: space-between; } .fund li > span { flex: 1; } .fund li > .link { margin-left: auto; }
+
+.grid button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.caught { margin: auto; max-width: 420px; padding: 0 16px; overflow: visible; }
+.caught .paper { display: grid; gap: 10px; text-align: center; animation: pop .4s cubic-bezier(.3, 1.6, .5, 1) .5s both; }
+.caught .thread { display: block; width: 3px; height: 130px; margin: 0 auto -6px; background: #fff; position: relative; animation: web .7s cubic-bezier(.3, 1.5, .5, 1); transform-origin: top; }
+.caught .thread i { position: absolute; bottom: -34px; left: 50%; translate: -50% 0; font-style: normal; font-size: 74px; line-height: 1; z-index: 1; }
+.caught h2 { margin-top: 36px; color: #a80f3f; font-size: 27px; }
+.webs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30dvh; overflow-y: auto; }
+@keyframes web { from { transform: translateY(-100dvh); } }

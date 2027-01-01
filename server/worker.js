@@ -123,6 +123,30 @@ const afford = (r, p, n) => {
   while (n > 0 && cost(r, n) > purse) n--;
   return n;
 };
+// The spider prank: a player called VEEN with the spider picture can pick what comes out next.
+// It is always found out. The player reveals it, or the room does after QUIET without activity,
+// and the coins won in cheated rounds go back to everyone else.
+const SPIDER = 12, QUIET = 10 * 60e3;
+const isSpider = (p) => p.av === SPIDER && p.name.toLowerCase() === "veen";
+const webbed = (r) => Object.values(r.web ?? {}).some((w) => w.nums.length);
+function expose(r, id) {
+  const w = r.web?.[id], p = r.players[id];
+  if (!w?.nums.length || !p) return;
+  delete r.web[id];
+  for (const n of Object.keys(r.pick ?? {})) if (r.pick[n] === id) delete r.pick[n];
+  const all = Object.entries(r.players).filter(([i]) => i !== id);
+  const played = all.filter(([, q]) => !isNew(q)), others = played.length ? played : all;
+  const back = others.length ? Math.min(w.won, balance(r, id)) : 0;
+  if (back > 0) {
+    p.coins -= back;
+    note(r, p, "web", -back);
+    others.forEach(([, q], i) => {
+      const n = Math.floor(back / others.length) + (i < back % others.length ? 1 : 0);
+      if (n) { q.coins += n; note(r, q, "web", n); }
+    });
+  }
+  r.caught = { id: uid(), name: p.name, nums: w.nums, back: Math.max(0, back) };
+}
 const paidOut = (r) => KEYS.reduce((s, k) => s + r.prizes[k].won.reduce((a, w) => a + (w.amt ?? 0), 0), 0);
 const isNew = (p) => !p.hist.some((h) => h.what.startsWith("buy"));
 const note = (r, p, what, n) => { p.hist.push({ r: r.round, what, n }); if (p.hist.length > 40) p.hist.shift(); };
@@ -173,7 +197,7 @@ export class Room extends DurableObject {
     const r = this.r;
     r.seen = Date.now();
     await this.ctx.storage.put("r", r);
-    await this.ctx.storage.setAlarm(r.auto && r.phase === "play" ? r.nextAt : r.seen + LIFE);
+    await this.ctx.storage.setAlarm(r.auto && r.phase === "play" ? r.nextAt : r.seen + (webbed(r) ? QUIET : LIFE));
   }
 
   async alarm() {
@@ -182,6 +206,13 @@ export class Room extends DurableObject {
     if (r.auto && r.phase === "play") {
       if (Date.now() < r.nextAt - 50) return this.ctx.storage.setAlarm(r.nextAt);
       this.call();
+      await this.save();
+      return this.sync();
+    }
+    if (webbed(r)) {
+      if (Date.now() - r.seen < QUIET - 1000) return this.ctx.storage.setAlarm(r.seen + QUIET);
+      for (const id of Object.keys(r.web)) expose(r, id);
+      r.web = {};
       await this.save();
       return this.sync();
     }
@@ -213,7 +244,7 @@ export class Room extends DurableObject {
     };
     for (const ws of live) {
       const p = r.players[ws.deserializeAttachment()];
-      if (p) this.send(ws, { t: "state", s: { ...base, tickets: p.tickets, marks: p.marks, out: p.out, hist: p.hist } });
+      if (p) this.send(ws, { t: "state", s: { ...base, tickets: p.tickets, marks: p.marks, out: p.out, hist: p.hist, caught: r.caught ?? null, webs: r.web?.[ws.deserializeAttachment()]?.nums.length ?? 0 } });
     }
   }
 
@@ -221,7 +252,12 @@ export class Room extends DurableObject {
     const r = this.r;
     if (r.phase !== "play") return;
     const n = r.bag.pop();
-    if (n) { r.called.push(n); this.all({ t: "ev", k: "call", n }); }
+    if (n) {
+      r.called.push(n);
+      const by = r.pick?.[n];
+      if (by) { (((r.web ??= {})[by]) ??= { nums: [], won: 0 }).nums.push(n); r.web[by].last = r.round; delete r.pick[n]; }
+      this.all({ t: "ev", k: "call", n });
+    }
     if (!r.bag.length) r.auto = 0;
     r.nextAt = Date.now() + r.auto * 1000;
   }
@@ -244,7 +280,7 @@ export class Room extends DurableObject {
       }
       const p = r.players[id];
       p.name = clean(m.name, 16) || "Player";
-      p.av = int(m.av, 0, 11);
+      p.av = int(m.av, 0, 17);
       ws.serializeAttachment(id);
       this.send(ws, { t: "me", id, token: p.token });
       this.send(ws, { t: "chat", list: r.chat ?? [] });
@@ -263,6 +299,20 @@ export class Room extends DurableObject {
       m.on ? set.add(m.n) : set.delete(m.n);
       p.marks[tk.id] = [...set];
       return this.ctx.storage.put("r", r);
+    }
+
+    if (m.t === "pick") {
+      const at = r.bag.indexOf(m.n);
+      if (r.phase !== "play" || !isSpider(p) || at < 0 || !p.tickets.some((t) => t.rows.flat().includes(m.n))) return;
+      r.bag.push(...r.bag.splice(at, 1));
+      (r.pick ??= {})[m.n] = id;
+      return this.ctx.storage.put("r", r);
+    }
+
+    if (m.t === "expose") {
+      expose(r, id);
+      await this.save();
+      return this.sync();
     }
 
     if (m.t === "buy") {
@@ -341,6 +391,7 @@ export class Room extends DurableObject {
         const amt = amounts(r).out[m.k];
         pr.won.push({ pid: id, name: p.name, tid: best.t.id, at: r.called.length, amt, ms: Date.now() });
         p.coins += amt;
+        if (r.web?.[id]?.last === r.round) r.web[id].won += amt;
         note(r, p, m.k, amt);
         this.all({ t: "ev", k: "win", pid: id, name: p.name, prize: m.k, tie: 1, amt });
         if (m.k === "full" || KEYS.every((k) => !r.prizes[k].on || r.prizes[k].won.length)) { r.phase = "over"; r.auto = 0; }
@@ -380,6 +431,7 @@ export class Room extends DurableObject {
         if (lobby) deal(r, to, 0);
         for (const k of ["coins", "hist", "tickets", "marks", "out"]) to[k] = from[k];
         for (const k of KEYS) for (const w of r.prizes[k].won) if (w.pid === m.from) w.pid = m.to;
+        if (r.web?.[m.from]) { r.web[m.to] = r.web[m.from]; delete r.web[m.from]; }
         delete r.players[m.from];
         break;
       }
@@ -418,7 +470,7 @@ export class Room extends DurableObject {
         boss.coins += sales - fund;
         note(r, boss, "sales", sales);
         if (fund) note(r, boss, "fund", -fund);
-        r.phase = "play"; r.called = []; r.auto = 0;
+        r.phase = "play"; r.called = []; r.auto = 0; r.pick = {};
         r.bag = shuffle(Array.from({ length: 90 }, (_, i) => i + 1));
         this.all({ t: "ev", k: "start" });
         break;

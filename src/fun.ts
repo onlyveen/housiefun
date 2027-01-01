@@ -1,5 +1,6 @@
 import { getLang, teluguNumber, teluguSound, tr } from "./i18n";
-export const AVATARS = ["🦚", "🐯", "🐘", "🥭", "🦜", "🐒", "🌶️", "🪁", "🛺", "🥥", "🐢", "🌻"];
+export const SPIDER = 12; // matches the server
+export const AVATARS = ["🦚", "🐯", "🐘", "🥭", "🦜", "🐒", "🌶️", "🪁", "🛺", "🥥", "🐢", "🌻", "🕷️", "🦁", "🐬", "🦋", "🐙", "🚀"];
 export const cost = (s: { price1: number; price2: number }, n: number) => Math.floor(n / 2) * s.price2 + (n % 2) * s.price1;
 
 let ac: AudioContext | null = null;

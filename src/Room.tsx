@@ -7,7 +7,7 @@ import { Play } from "./Play";
 import { Chat, ChatButton, line } from "./Chat";
 import { AVATARS } from "./fun";
 import { GifView, remember } from "./Gifs";
-import { Coin, LangSwitch, Wallet } from "./Coin";
+import { Caught, Coin, LangSwitch, Wallet } from "./Coin";
 
 type Banner = { id: number; kind: "win" | "close" | "bogey" | "tell"; title: string; text?: string };
 
@@ -17,6 +17,7 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
   const [voice, setVoice] = useState<boolean | null>(() => load("voice", null));
   const [wallet, setWallet] = useState(false);
   const [talking, setTalking] = useState(false);
+  const [told, setTold] = useState(() => load("told", ""));
   const [unread, setUnread] = useState(0);
   const [peek, setPeek] = useState<Msg | null>(null);
   const [floats, setFloats] = useState<{ id: number; e: string; name: string; x: number }[]>([]);
@@ -90,7 +91,8 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
   const mineNow = s.players.find((p) => p.id === me)?.coins ?? 0;
   return (
     <div className="room">
-      {wallet && <Wallet coins={mineNow} hist={s.hist ?? []} close={() => setWallet(false)} />}
+      {s.caught && s.caught.id !== told && <Caught key={s.caught.id} c={s.caught} close={() => { setTold(s.caught!.id); save("told", s.caught!.id); }} />}
+      {wallet && <Wallet coins={mineNow} hist={s.hist ?? []} webs={s.webs ?? 0} confess={() => send({ t: "expose" })} close={() => setWallet(false)} />}
       <header>
         <button className="chip icon" aria-label={t.leave} onClick={() => leave()}><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M14.5 5l-7 7 7 7" /></svg></button>
         <strong className="code">{code}</strong>

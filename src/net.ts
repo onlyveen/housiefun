@@ -11,7 +11,8 @@ export type Player = { id: string; name: string; av: number; n: number; coins: n
 export type State = {
   code: string; host: string; phase: "lobby" | "play" | "over"; round: number; called: number[]; auto: number;
   price1: number; price2: number; strict: boolean; talk?: "all" | "quick" | "off"; sales?: number; fund?: number; fundMax?: number; fundSet?: boolean; pot: number; carry: number; left: number; prizes: Prize[]; players: Player[];
-  tickets: Ticket[]; marks: Record<string, number[]>; out: string[]; hist: Note[];
+  tickets: Ticket[]; marks: Record<string, number[]>; out: string[]; hist: Note[]; webs?: number;
+  caught?: { id: string; name: string; nums: number[]; back: number } | null;
 };
 export type Msg = { id: string; pid: string; name: string; av: number; q?: number; g?: string; url?: string; text?: string };
 export type Ev =
