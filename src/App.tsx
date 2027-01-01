@@ -4,6 +4,7 @@ import { LangSwitch } from "./Coin";
 import { tr, useLang } from "./i18n";
 import { createRoom, load, save } from "./net";
 import { Room } from "./Room";
+import { UpdateBar } from "./Update";
 
 type Prompt = Event & { prompt: () => void };
 const codeFromUrl = () => (new URLSearchParams(location.search).get("r") ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
@@ -62,6 +63,7 @@ export function App() {
         <span aria-hidden>{[..."HOUSIE"].map((c, i) => <i key={i} className="token">{c}</i>)}</span>
         <span aria-hidden>{[..."FUN"].map((c, i) => <i key={i} className="token alt">{c}</i>)}</span>
       </h1>
+      <UpdateBar quiet />
       <section className="paper">
         <label htmlFor="name">{t.name}</label>
         <input id="name" value={name} maxLength={16} autoComplete="given-name" onChange={(e) => setName(e.target.value)} />

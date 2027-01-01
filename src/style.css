@@ -242,3 +242,7 @@ dialog::backdrop { background: #1d1b4c99; }
 .webs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30dvh; overflow-y: auto; }
 @keyframes web { from { transform: translateY(-100dvh); } }
 .locknote { max-width: 640px; margin: 0 auto 8px; padding: 0 12px; color: var(--cloth); font-weight: 700; font-size: 15px; text-align: center; }
+
+.update { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ink); color: #fff; border-radius: 16px; padding: 9px 10px 11px 16px; margin-bottom: 10px; width: 100%; animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+.update b { display: block; line-height: 1.25; } .update small { color: #d5d3f5; } .update .btn { flex: none; font-size: 16px; min-height: 44px; padding: 8px 16px 6px; }
+.home .update { max-width: 420px; margin: 0; }

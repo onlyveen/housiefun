@@ -7,6 +7,7 @@ Family housie (tambola) on phones, with rooms. Live at https://housiefun.vercel.
 
 - **Chat**: `src/Chat.tsx`. The filter runs on the server (`BAD`, `BAD_INSIDE`, `BAD_SCRIPT` in `server/worker.js`), so nobody can skip it.
 - **GIFs**: GIPHY search (`src/Gifs.tsx`), shown only when `VITE_GIPHY_KEY` is set at build time. GIPHY needs calls to come from the browser, so this key is visible to visitors.
+- **Updates**: each build publishes `/version.json`. Open apps check it every 3 minutes and when reopened, then offer an update (`src/Update.tsx`).
 - **Languages**: English and Telugu, chosen on each phone. All text is in `src/i18n.ts`.
 
 ## Run it

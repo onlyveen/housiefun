@@ -3,6 +3,7 @@ import { say, sayNumber, sfx, wakeAudio } from "./fun";
 import { tr } from "./i18n";
 import { useRoom, load, save, type Ev, type Msg } from "./net";
 import { Tickets } from "./Tickets";
+import { UpdateBar } from "./Update";
 import { Play } from "./Play";
 import { Chat, ChatButton, line } from "./Chat";
 import { AVATARS } from "./fun";
@@ -59,6 +60,8 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
   const { state: s, me, chat, link, send } = useRoom(code, name, av, onEvent);
   mine.current = me;
   const host = !!s && s.host === me;
+  const here = useRef(false);
+  useEffect(() => { if (s && !here.current) { here.current = true; if (s.phase !== "lobby") setTab("play"); } }, [s]);
   speak.current = voice ?? host; // the master's phone calls out by default, so a room full of phones doesn't echo
 
   useEffect(() => {
@@ -106,6 +109,7 @@ export function Room({ code, name, av, leave }: { code: string; name: string; av
         </button>
         <button className="chip purse" aria-label={`${t.wallet}, ${t.coins(mineNow)}`} onClick={() => setWallet(true)}><Coin n={mineNow} /></button>
       </header>
+      <UpdateBar />
       {link !== "open" && <p className="offline" role="status">{t.reconnecting}</p>}
       {host && (
         <nav className="tabs" role="tablist">
